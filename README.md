@@ -89,6 +89,13 @@ builds. Activation/deployment requires an explicit operator action:
    Test initial loads and Next.js client navigation in the Web Analytics dashboard;
    do not invent custom page-view beacons to compensate for unverified behavior.
 
+The discovery files link to `/terms`, `/terms#research-license`, and `/cookies`.
+Those pages live on the separate `legal/terms-cookies-policy` branch; include that
+branch's reviewed legal changes in the release before publishing these links.
+`llms-full.txt` describes public pages, read API parameters, identification,
+attribution, licensing, and measurement limitations. It grants no crawling or
+authentication permissions beyond the existing policies.
+
 The server only writes on `openexperiments.ai` and `openexperiments.pages.dev`.
 Extend `ANALYTICS_HOSTS` deliberately if the production hostname changes. Privacy
 opt-outs (`Sec-GPC: 1` or `DNT: 1`) exclude custom events. The manual browser loader
@@ -139,15 +146,25 @@ node scripts/traffic-report.mjs actors 7
 node scripts/traffic-report.mjs providers 7
 node scripts/traffic-report.mjs sources 7
 node scripts/traffic-report.mjs routes 7
+node scripts/traffic-report.mjs responses 7
 ```
 
 Actors/providers/sources report document requests only. Routes separate document,
-API, RSC, prefetch, and HEAD requests. V1 measures arrivals, not successful
-responses or conversion events. A document request does not establish a rendered
-page or unique visitor.
+API, RSC, prefetch, and HEAD requests. Responses reports observed read API handler
+statuses and latency buckets. The seven instrumented read APIs record once in a
+shared handler wrapper instead of recording again in middleware. Status is the
+returned `Response.status`; thrown handlers are `handler_error`, not an assumed
+HTTP 500. Handler timing ends when a Response is returned and excludes middleware,
+body streaming, and network delivery. Page middleware can only observe arrivals,
+so page status/latency are `not_observed`, never a fabricated 200 or page-load time.
+A document request does not establish a rendered page or unique visitor.
 
-Schema v1 `blob1..12`: version, kind, route template, method, actor, evidence,
+Schema v2 retains `blob1..12`: version, kind, route template, method, actor, evidence,
 provider, purpose, source, attribution basis, referrer category, validation.
+`blob13` is response status (`not_observed` for page arrivals, `handler_error` for
+thrown handlers); `blob14` is handler latency (`lt_50ms`, `50_199ms`, `200_999ms`,
+`gte_1000ms`, or `not_observed`). Raw duration is not stored. Existing reports
+include both v1 and v2 rows; responses reports only v2 API rows.
 `double1` is application inclusion probability; `index1` is request kind.
 Estimates use `SUM(_sample_interval / double1)` to account for both application
 sampling and Analytics Engine storage sampling. `COUNT()` is retained sample rows,
@@ -186,7 +203,7 @@ Later additions, requiring separate scope/privacy/budget decisions: MCP tool-cal
 provenance and deduplication; successful submissions/votes/results and funnels;
 full static/CDN HTML coverage through edge instrumentation or available request
 logs; verified bot signals and abuse controls; private dashboards; longer-lived
-aggregate exports; paid capacity. V1 deliberately adds none of these.
+aggregate exports; paid capacity. These are not implemented.
 
 References: [Web Analytics setup](https://developers.cloudflare.com/web-analytics/get-started/),
 [Analytics Engine pricing](https://developers.cloudflare.com/analytics/analytics-engine/pricing/),

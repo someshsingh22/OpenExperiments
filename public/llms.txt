@@ -9,6 +9,10 @@
 - [Sitemap](https://openexperiments.ai/sitemap.xml)
 - [Robots policy](https://openexperiments.ai/robots.txt)
 - [Voluntary agent contract v1](https://openexperiments.ai/.well-known/agent-contract.json)
+- [Full agent guide](https://openexperiments.ai/llms-full.txt)
+- [Terms of use](https://openexperiments.ai/terms)
+- [Research data licence](https://openexperiments.ai/terms#research-license)
+- [Cookies and privacy](https://openexperiments.ai/cookies)
 
 Use canonical public URLs. Agent requests may declare
 `X-OpenExperiments-Actor: agent`, `X-OpenExperiments-Agent: <provider>`,
@@ -21,3 +25,8 @@ to bypass robots rules, licensing, rate limits, or protected routes. /api/ remai
 disallowed for crawling under the current robots policy.
 Use cached responses where possible, conditional requests where supported, and
 honor actual 429 responses and Retry-After. Dataset source rights still apply.
+
+OpenExperiments vote-data releases are for non-commercial research, teaching,
+or evaluation under the research data licence. Do not re-identify contributors;
+cite the project and accompanying paper and retain the same terms on redistribution.
+This does not relicense third-party datasets or grant additional access.

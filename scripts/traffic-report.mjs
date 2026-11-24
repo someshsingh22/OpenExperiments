@@ -3,12 +3,14 @@ const dimensions = {
   providers: "blob7 AS provider, blob8 AS purpose, blob5 AS actor",
   sources: "blob9 AS source, blob10 AS attribution_basis, blob5 AS actor",
   routes: "blob3 AS route, blob2 AS request_kind",
+  responses: "blob3 AS route, blob13 AS response_status, blob14 AS latency_bucket",
 };
 const groups = {
   actors: "actor, evidence, validation",
   providers: "provider, purpose, actor",
   sources: "source, attribution_basis, actor",
   routes: "route, request_kind",
+  responses: "route, response_status, latency_bucket",
 };
 
 const args = process.argv.slice(2);
@@ -23,7 +25,7 @@ if (
   positional.length > 2
 ) {
   console.error(
-    "Usage: node scripts/traffic-report.mjs [actors|providers|sources|routes] [1..90 days] [--sql]",
+    "Usage: node scripts/traffic-report.mjs [actors|providers|sources|routes|responses] [1..90 days] [--sql]",
   );
   process.exit(1);
 }
@@ -34,8 +36,14 @@ const sql = `SELECT ${dimensions[report]},
   MAX(double1) AS max_application_sample_rate
 FROM openexperiments_traffic
 WHERE timestamp >= NOW() - INTERVAL '${Number(days)}' DAY
-  AND blob1 = '1' AND double1 > 0
-  ${report === "routes" ? "" : "AND blob2 = 'document_request'"}
+  AND blob1 IN ('1', '2') AND double1 > 0
+  ${
+    report === "responses"
+      ? "AND blob1 = '2' AND blob3 LIKE '/api/%'"
+      : report === "routes"
+        ? ""
+        : "AND blob2 = 'document_request'"
+  }
 GROUP BY ${groups[report]}
 ORDER BY estimated_requests DESC
 LIMIT 100`;

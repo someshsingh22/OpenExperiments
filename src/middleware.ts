@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { recordTraffic } from "@/lib/analytics/record";
 
 export function middleware(request: NextRequest) {
-  recordTraffic(request);
+  // Read APIs record once, after their handler returns the actual response.
+  if (!request.nextUrl.pathname.startsWith("/api/")) recordTraffic(request);
   return NextResponse.next();
 }
 

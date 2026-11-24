@@ -244,7 +244,25 @@ function requestKind(request: Request, url: URL): string {
   return "document_request";
 }
 
-export function trafficPoint(request: Request, probability: number, random = Math.random) {
+export interface ResponseMeasurement {
+  status: number | "handler_error";
+  durationMs: number;
+}
+
+export function latencyBucket(durationMs: number): string {
+  if (!Number.isFinite(durationMs) || durationMs < 0) return "not_observed";
+  if (durationMs < 50) return "lt_50ms";
+  if (durationMs < 200) return "50_199ms";
+  if (durationMs < 1000) return "200_999ms";
+  return "gte_1000ms";
+}
+
+export function trafficPoint(
+  request: Request,
+  probability: number,
+  random = Math.random,
+  response?: ResponseMeasurement,
+) {
   if (!Number.isFinite(probability) || probability <= 0 || probability > 1) {
     throw new Error("Invalid analytics sample rate");
   }
@@ -269,7 +287,7 @@ export function trafficPoint(request: Request, probability: number, random = Mat
   return {
     indexes: [kind],
     blobs: [
-      "1",
+      "2",
       kind,
       route,
       request.method,
@@ -281,6 +299,8 @@ export function trafficPoint(request: Request, probability: number, random = Mat
       acquisition.basis,
       acquisition.referrer,
       validation,
+      response ? String(response.status) : "not_observed",
+      response ? latencyBucket(response.durationMs) : "not_observed",
     ],
     doubles: [probability],
   };

@@ -1,13 +1,16 @@
 export const runtime = "edge";
 
 import { getDB } from "@/db";
+import { withTraffic } from "@/lib/analytics/with-traffic";
 import { datasets, datasetProblemStatements, experiments } from "@/db/schema";
 import { eq, sql, inArray } from "drizzle-orm";
 import { validateDataset } from "@/lib/validation";
 import { invalidateCached } from "@/lib/edge-cache";
 import { enforceRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 
-export async function GET(request: Request) {
+export const GET = withTraffic(getDatasets);
+
+async function getDatasets(request: Request) {
   const db = getDB();
   const url = new URL(request.url);
   const domain = url.searchParams.get("domain");

@@ -4,8 +4,17 @@
   "status": "voluntary_site_convention",
   "discovery": {
     "llms": "/llms.txt",
+    "llms_full": "/llms-full.txt",
     "robots": "/robots.txt",
     "sitemap": "/sitemap.xml"
+  },
+  "legal": {
+    "terms": "/terms",
+    "research_license": "/terms#research-license",
+    "privacy": "/cookies",
+    "scope": "OpenExperiments research dataset releases only; third-party content retains its original terms.",
+    "permitted_use": "Non-commercial research, teaching, or evaluation.",
+    "restrictions": "No re-identification; attribution required; redistribution under the same terms; commercial use requires separate written permission."
   },
   "identification": {
     "headers": {
@@ -46,9 +55,9 @@
     "retry": "Honor actual 429 responses and Retry-After; use caching and conditional requests where supported."
   },
   "analytics": {
-    "measurement": "Sampled arrivals reaching instrumented dynamic public pages and read APIs.",
+    "measurement": "Sampled public page arrivals and instrumented read API handler responses, with status and coarse handler latency for those APIs.",
     "privacy": "No custom IP, visitor ID, session, request body, full URL, or raw user-agent storage.",
     "opt_out_headers": { "Sec-GPC": "1", "DNT": "1" },
-    "limitations": "Static/CDN-served and pre-execution blocked requests may be unobserved. Inferences are not verified identities."
+    "limitations": "Page middleware cannot observe final status or latency. API handler time excludes response-body streaming and network delivery; handler errors are not labelled as observed HTTP 500s. Static/CDN-served and pre-execution blocked requests may be unobserved. Inferences are not verified identities."
   }
 }

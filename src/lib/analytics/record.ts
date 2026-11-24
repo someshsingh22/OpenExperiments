@@ -1,5 +1,5 @@
 import { getRequestContext } from "@cloudflare/next-on-pages";
-import { ANALYTICS_HOSTS, privacyOptOut, trafficPoint } from "./traffic";
+import { ANALYTICS_HOSTS, privacyOptOut, trafficPoint, type ResponseMeasurement } from "./traffic";
 
 const warned = new Set<string>();
 
@@ -9,7 +9,7 @@ function warn(operation: string) {
   console.warn(`[traffic-analytics] ${operation}`);
 }
 
-export function recordTraffic(request: Request): void {
+export function recordTraffic(request: Request, response?: ResponseMeasurement): void {
   if (!ANALYTICS_HOSTS.includes(new URL(request.url).hostname) || privacyOptOut(request.headers)) {
     return;
   }
@@ -37,7 +37,7 @@ export function recordTraffic(request: Request): void {
     return;
   }
   try {
-    const point = trafficPoint(request, probability);
+    const point = trafficPoint(request, probability, Math.random, response);
     if (point) env.TRAFFIC_ANALYTICS.writeDataPoint(point);
   } catch {
     warn("event write failed");

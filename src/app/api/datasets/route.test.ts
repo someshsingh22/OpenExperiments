@@ -258,3 +258,4 @@ describe("dataset detail GET", () => {
     expect(await (await pending).json()).toMatchObject({ problemStatements: [], experiments: [] });
   });
 });
+vi.mock("@/lib/analytics/record", () => ({ recordTraffic: vi.fn() }));

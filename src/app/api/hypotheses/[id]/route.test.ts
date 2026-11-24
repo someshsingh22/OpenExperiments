@@ -261,3 +261,4 @@ describe("hypothesis detail GET", () => {
     expect(mocks.select).toHaveBeenCalledTimes(6);
   });
 });
+vi.mock("@/lib/analytics/record", () => ({ recordTraffic: vi.fn() }));

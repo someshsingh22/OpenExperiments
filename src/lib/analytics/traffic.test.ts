@@ -4,6 +4,7 @@ import {
   attribution,
   browserAnalyticsAllowed,
   classifyTraffic,
+  latencyBucket,
   trafficPoint,
 } from "./traffic";
 import { config } from "@/middleware";
@@ -141,6 +142,31 @@ describe("privacy and attribution", () => {
 });
 
 describe("request counting and sampling", () => {
+  it.each([
+    [0, "lt_50ms"],
+    [49.9, "lt_50ms"],
+    [50, "50_199ms"],
+    [199.9, "50_199ms"],
+    [200, "200_999ms"],
+    [999.9, "200_999ms"],
+    [1000, "gte_1000ms"],
+    [NaN, "not_observed"],
+    [-1, "not_observed"],
+    [Infinity, "not_observed"],
+  ])("buckets %s ms as %s", (duration, bucket) => {
+    expect(latencyBucket(duration)).toBe(bucket);
+  });
+
+  it("distinguishes measured API responses from unobserved page outcomes", () => {
+    expect(trafficPoint(request(), 1)?.blobs.slice(12)).toEqual(["not_observed", "not_observed"]);
+    expect(
+      trafficPoint(request("/api/datasets/missing"), 1, () => 0, {
+        status: 404,
+        durationMs: 200,
+      })?.blobs.slice(12),
+    ).toEqual(["404", "200_999ms"]);
+  });
+
   it.each([
     ["/explore", { "next-router-prefetch": "1" }, "GET", "prefetch"],
     ["/explore", { "sec-purpose": "prefetch" }, "GET", "prefetch"],

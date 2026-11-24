@@ -571,3 +571,4 @@ describe("experiment PATCH", () => {
     expect(mocks.invalidateExperimentCaches).not.toHaveBeenCalled();
   });
 });
+vi.mock("@/lib/analytics/record", () => ({ recordTraffic: vi.fn() }));
