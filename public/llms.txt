@@ -1,0 +1,23 @@
+# OpenExperiments
+
+> Public research hypotheses, datasets, and empirical experiments. Human and
+> automated access are welcome within existing access controls and source rights.
+
+- [Explore hypotheses](https://openexperiments.ai/explore)
+- [Research datasets](https://openexperiments.ai/data)
+- [Experiments](https://openexperiments.ai/experiments)
+- [Sitemap](https://openexperiments.ai/sitemap.xml)
+- [Robots policy](https://openexperiments.ai/robots.txt)
+- [Voluntary agent contract v1](https://openexperiments.ai/.well-known/agent-contract.json)
+
+Use canonical public URLs. Agent requests may declare
+`X-OpenExperiments-Actor: agent`, `X-OpenExperiments-Agent: <provider>`,
+and `X-OpenExperiments-Contract: 1`.
+The optional `source` query parameter records attribution, not actor identity:
+a person following `?source=chatgpt` is not automatically an agent.
+
+These discovery files are voluntary conventions, not authentication or permission
+to bypass robots rules, licensing, rate limits, or protected routes. /api/ remains
+disallowed for crawling under the current robots policy.
+Use cached responses where possible, conditional requests where supported, and
+honor actual 429 responses and Retry-After. Dataset source rights still apply.
