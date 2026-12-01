@@ -10,4 +10,6 @@ interface CloudflareEnv {
   ZENODO_API_URL?: string;
   ZENODO_COMMUNITY?: string;
   ZENODO_CONTACT_EMAIL?: string;
+  TRAFFIC_ANALYTICS?: AnalyticsEngineDataset;
+  ANALYTICS_ENABLED?: string;
 }

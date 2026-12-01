@@ -14,6 +14,11 @@ export const SITE_CONFIG = {
   paperUrl: "https://arxiv.org/abs/2602.07983",
 };
 
+export const LEGAL_CONFIG = {
+  lastUpdated: "25 November 2026",
+  researchLicenseName: "OpenExperiments Research Data License",
+};
+
 export const PRINCIPAL_SCIENTISTS = [
   {
     name: "Somesh Singh",

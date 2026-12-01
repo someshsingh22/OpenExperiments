@@ -5,6 +5,7 @@ import { hypotheses, problemStatements } from "@/db/schema";
 import { and, asc, desc, eq, gte, inArray, isNotNull, like, or, sql, type SQL } from "drizzle-orm";
 import { agentRead, hypothesisUrl, truncate, validationFailed } from "@/lib/agent";
 import { cachedQuery } from "@/lib/edge-cache";
+import { withTraffic } from "@/lib/analytics/with-traffic";
 
 const VIEWS = ["live", "winning", "losing", "popular", "discussed", "tested", "new"] as const;
 type View = (typeof VIEWS)[number];
@@ -88,8 +89,8 @@ async function explore(view: View, limit: number, domain: string, psId: string, 
   };
 }
 
-export function GET(request: Request) {
-  return agentRead(request, async () => {
+export const GET = withTraffic((request: Request) =>
+  agentRead(request, async () => {
     const params = new URL(request.url).searchParams;
     const view = params.get("view") as View;
     const limitParam = params.get("limit") ?? "5";
@@ -108,5 +109,5 @@ export function GET(request: Request) {
     return cachedQuery(`agent:explore:${JSON.stringify([view, limit, domain, psId, q])}`, 60, () =>
       explore(view, limit, domain, psId, q),
     );
-  });
-}
+  }),
+);

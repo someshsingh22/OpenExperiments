@@ -1,6 +1,7 @@
 export const runtime = "edge";
 
 import { getDB } from "@/db";
+import { withTraffic } from "@/lib/analytics/with-traffic";
 import { experiments, experimentResults, experimentVersions, users, hypotheses } from "@/db/schema";
 import { and, asc, eq, exists, sql, type SQL } from "drizzle-orm";
 import { getSession } from "@/lib/auth";
@@ -52,7 +53,9 @@ function buildResultsResponse(result: {
   return has ? obj : undefined;
 }
 
-export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
+export const GET = withTraffic(getExperiment);
+
+async function getExperiment(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const url = new URL(request.url);
   const versionParam = url.searchParams.get("version");

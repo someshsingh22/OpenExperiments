@@ -1,6 +1,7 @@
 export const runtime = "edge";
 
 import { getDB } from "@/db";
+import { withTraffic } from "@/lib/analytics/with-traffic";
 import { hypotheses, comments, experiments, problemStatements } from "@/db/schema";
 import { eq, and, or, like, desc, gt, sql, inArray, type SQL } from "drizzle-orm";
 import { validateHypothesis } from "@/lib/validation";
@@ -16,7 +17,9 @@ import {
   validationFailed,
 } from "@/lib/agent";
 
-export async function GET(request: Request) {
+export const GET = withTraffic(getHypotheses);
+
+async function getHypotheses(request: Request) {
   const url = new URL(request.url);
   const limitParam = url.searchParams.get("limit");
   const offsetParam = url.searchParams.get("offset");

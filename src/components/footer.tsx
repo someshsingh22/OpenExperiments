@@ -127,10 +127,24 @@ export function Footer() {
             </div>
           </div>
         </div>
-        <div className="mt-12 flex items-center justify-between border-t border-stone-200 pt-8">
+        <div className="mt-12 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-stone-200 pt-8">
           <p className="text-xs text-stone-600">
             &copy; {new Date().getFullYear()} {SITE_CONFIG.name}. All rights reserved.
           </p>
+          <nav aria-label="Legal" className="flex gap-6">
+            <Link
+              href="/terms"
+              className="inline-flex min-h-11 items-center text-xs text-stone-600 hover:text-stone-900 md:min-h-0"
+            >
+              Terms
+            </Link>
+            <Link
+              href="/cookies"
+              className="inline-flex min-h-11 items-center text-xs text-stone-600 hover:text-stone-900 md:min-h-0"
+            >
+              Cookies &amp; Privacy
+            </Link>
+          </nav>
         </div>
       </div>
     </footer>
