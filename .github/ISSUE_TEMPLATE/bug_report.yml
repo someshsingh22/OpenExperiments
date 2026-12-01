@@ -1,0 +1,46 @@
+name: Bug report
+description: Something on the site, API, or MCP server is broken.
+labels: [bug]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Website
+        - API
+        - MCP server or remote connector
+        - Data or research catalog
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Include the URL, the request, or the MCP tool call.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Go to ...
+        2. Click ...
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Browser and OS, or MCP client and version. Say whether this was production or local dev.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Remove tokens, cookies, and personal data first.
