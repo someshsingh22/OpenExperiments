@@ -66,3 +66,4 @@ describe("citation cache invalidation", () => {
     expect(mocks.invalidateHypothesisCaches).not.toHaveBeenCalled();
   });
 });
+vi.mock("@/lib/analytics/record", () => ({ recordTraffic: vi.fn() }));

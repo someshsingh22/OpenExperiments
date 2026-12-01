@@ -40,7 +40,7 @@ Powered by ExperiGen (arXiv:2602.07983), an agentic framework in which a Generat
 
 ## Brand Commitments
 
-- Name: OpenExperiments. Tagline: "Democratising Science". Domain: openexperiments.ai.
+- Name: OpenExperiments. Tagline: "Democratising Science". Domain: openexperiments.pages.dev.
 - Voice: plain, evidence-first, open-science; claims are always backed by the paper or the data.
 - The user has asked for an editorial, lab-notebook character (recorded here as a binding direction; visual specifics live in DESIGN.md).
 

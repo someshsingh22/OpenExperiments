@@ -4,6 +4,7 @@ import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
 import { AuthProvider } from "@/components/auth-provider";
 import { AuthModal } from "@/components/auth-modal";
+import { WebAnalytics } from "@/components/web-analytics";
 import { SITE_CONFIG } from "@/lib/constants";
 import "./globals.css";
 
@@ -162,6 +163,7 @@ export default function RootLayout({
           <Footer />
           <AuthModal />
         </AuthProvider>
+        <WebAnalytics />
       </body>
     </html>
   );

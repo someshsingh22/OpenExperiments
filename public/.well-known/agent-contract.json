@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "site": "https://openexperiments.pages.dev",
+  "status": "voluntary_site_convention",
+  "discovery": {
+    "llms": "/llms.txt",
+    "llms_full": "/llms-full.txt",
+    "robots": "/robots.txt",
+    "sitemap": "/sitemap.xml"
+  },
+  "legal": {
+    "terms": "/terms",
+    "research_license": "/terms#research-license",
+    "privacy": "/cookies",
+    "scope": "OpenExperiments research dataset releases only; third-party content retains its original terms.",
+    "permitted_use": "Non-commercial research, teaching, or evaluation.",
+    "restrictions": "No re-identification; attribution required; redistribution under the same terms; commercial use requires separate written permission."
+  },
+  "identification": {
+    "headers": {
+      "X-OpenExperiments-Actor": "agent",
+      "X-OpenExperiments-Agent": ["chatgpt", "claude", "perplexity", "gemini", "copilot", "other"],
+      "X-OpenExperiments-Contract": "1"
+    },
+    "trust": "Self-declared and spoofable; not authentication.",
+    "user_agent": "Use a descriptive agent name/version and optional documentation URL."
+  },
+  "attribution": {
+    "parameter": "source",
+    "allowed_values": [
+      "chatgpt",
+      "claude",
+      "perplexity",
+      "gemini",
+      "copilot",
+      "google",
+      "bing",
+      "github",
+      "newsletter",
+      "social",
+      "other"
+    ],
+    "fallback": "utm_source, then normalized referrer category, then direct_or_unknown",
+    "meaning": "Acquisition source only; an LLM referral does not prove an agent request.",
+    "unknown_values": "Well-formed unknown labels are bucketed as other.",
+    "invalid_values": "Oversized, malformed, or duplicate values are ignored and flagged.",
+    "persistence": "No cookies, visitor IDs, or cross-visit attribution."
+  },
+  "access": {
+    "public_pages": ["/explore", "/hypothesis/{id}", "/data", "/data/{id}", "/experiments"],
+    "robots_policy_unchanged": true,
+    "api_crawling": "Disallowed by the current robots policy.",
+    "authentication": "Identification headers grant no additional permissions.",
+    "rights": "Respect source licensing, applicable terms, and access controls.",
+    "retry": "Honor actual 429 responses and Retry-After; use caching and conditional requests where supported."
+  },
+  "analytics": {
+    "measurement": "Public page arrivals and instrumented read API handler responses, with status and coarse handler latency for those APIs.",
+    "privacy": "No custom IP, visitor ID, session, request body, full URL, or raw user-agent storage.",
+    "opt_out_headers": { "Sec-GPC": "1", "DNT": "1" },
+    "limitations": "Page middleware cannot observe final status or latency. API handler time excludes response-body streaming and network delivery; handler errors are not labelled as observed HTTP 500s. Static/CDN-served and pre-execution blocked requests may be unobserved. Inferences are not verified identities."
+  }
+}

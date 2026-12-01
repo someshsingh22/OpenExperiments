@@ -1,0 +1,32 @@
+# OpenExperiments
+
+> Public research hypotheses, datasets, and empirical experiments. Human and
+> automated access are welcome within existing access controls and source rights.
+
+- [Explore hypotheses](https://openexperiments.pages.dev/explore)
+- [Research datasets](https://openexperiments.pages.dev/data)
+- [Experiments](https://openexperiments.pages.dev/experiments)
+- [Sitemap](https://openexperiments.pages.dev/sitemap.xml)
+- [Robots policy](https://openexperiments.pages.dev/robots.txt)
+- [Voluntary agent contract v1](https://openexperiments.pages.dev/.well-known/agent-contract.json)
+- [Full agent guide](https://openexperiments.pages.dev/llms-full.txt)
+- [Terms of use](https://openexperiments.pages.dev/terms)
+- [Research data licence](https://openexperiments.pages.dev/terms#research-license)
+- [Cookies and privacy](https://openexperiments.pages.dev/cookies)
+
+Use canonical public URLs. Agent requests may declare
+`X-OpenExperiments-Actor: agent`, `X-OpenExperiments-Agent: <provider>`,
+and `X-OpenExperiments-Contract: 1`.
+The optional `source` query parameter records attribution, not actor identity:
+a person following `?source=chatgpt` is not automatically an agent.
+
+These discovery files are voluntary conventions, not authentication or permission
+to bypass robots rules, licensing, rate limits, or protected routes. /api/ remains
+disallowed for crawling under the current robots policy.
+Use cached responses where possible, conditional requests where supported, and
+honor actual 429 responses and Retry-After. Dataset source rights still apply.
+
+OpenExperiments vote-data releases are for non-commercial research, teaching,
+or evaluation under the research data licence. Do not re-identify contributors;
+cite the project and accompanying paper and retain the same terms on redistribution.
+This does not relicense third-party datasets or grant additional access.

@@ -43,6 +43,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "monthly",
       priority: 0.5,
     },
+    {
+      url: `${SITE_CONFIG.url}/terms`,
+      changeFrequency: "yearly",
+      priority: 0.2,
+    },
+    {
+      url: `${SITE_CONFIG.url}/cookies`,
+      changeFrequency: "yearly",
+      priority: 0.2,
+    },
   ];
 
   // Dynamic hypothesis pages

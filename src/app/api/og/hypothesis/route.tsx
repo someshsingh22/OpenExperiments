@@ -196,7 +196,7 @@ export async function GET(request: Request) {
             color: "#a8a29e",
           }}
         >
-          openexperiments.ai
+          openexperiments.pages.dev
         </div>
       </div>
     </div>,

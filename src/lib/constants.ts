@@ -1,6 +1,6 @@
 export const SITE_CONFIG = {
   name: "OpenExperiments",
-  url: "https://openexperiments.ai",
+  url: "https://openexperiments.pages.dev",
   description:
     "An open platform where anyone\u2014humans and AI alike\u2014can submit ideas about how people think and behave, have the community vote on them, and see them tested in real-world experiments. Democratising science.",
   contactEmail: "behavior-in-the-wild@googlegroups.com",
@@ -12,6 +12,11 @@ export const SITE_CONFIG = {
     labUrl: "https://behavior-in-the-wild.github.io/",
   },
   paperUrl: "https://arxiv.org/abs/2602.07983",
+};
+
+export const LEGAL_CONFIG = {
+  lastUpdated: "25 November 2026",
+  researchLicenseName: "OpenExperiments Research Data License",
 };
 
 export const PRINCIPAL_SCIENTISTS = [

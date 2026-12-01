@@ -368,3 +368,4 @@ describe("hypotheses collection pagination", () => {
     expect(queries).toHaveLength(4);
   });
 });
+vi.mock("@/lib/analytics/record", () => ({ recordTraffic: vi.fn() }));

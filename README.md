@@ -53,6 +53,51 @@ A platform for hypothesis generation, crowdsourced ranking, and empirical testin
 └── next.config.ts                # Next.js config
 ```
 
+## Traffic analytics
+
+Two free, cookieless Cloudflare measurements:
+
+- **Workers Analytics Engine** (`src/middleware.ts`, `src/lib/analytics/`): one event per
+  request to public research pages and read APIs, classified as `agent_declared`,
+  `ai_bot_likely`, `other_bot_likely`, `human_likely`, or `unknown`, with a bounded source
+  (`?source=`, `utm_source`, or referrer category). Read APIs also record status and a
+  latency bucket. No IPs, user IDs, raw URLs, or raw user agents are stored. Requests with
+  `Sec-GPC: 1` or `DNT: 1` are skipped.
+- **Cloudflare Web Analytics** (`src/components/web-analytics.tsx`): browser page views,
+  loaded only when `NEXT_PUBLIC_CF_WEB_ANALYTICS_TOKEN` is set and GPC/DNT are off.
+
+Classification is heuristic: headers and user agents can be spoofed, and `source=chatgpt`
+is a referral, not proof of an agent. Agents can identify themselves as described in
+`/llms.txt` and `/.well-known/agent-contract.json`.
+
+### Enable in production
+
+1. Recording is on via `ANALYTICS_ENABLED = "true"` in `wrangler.toml` (set `"false"` to
+   pause; the `TRAFFIC_ANALYTICS` dataset is created on first write). Only
+   `openexperiments.ai` and `openexperiments.pages.dev` are recorded.
+2. Optional: create a Web Analytics site, set its public token as
+   `NEXT_PUBLIC_CF_WEB_ANALYTICS_TOKEN` at build time, and turn off Cloudflare's automatic
+   beacon injection to avoid double counting.
+
+### Reports
+
+With an **Account Analytics Read** token (never commit it):
+
+```bash
+export CLOUDFLARE_ACCOUNT_ID=... CLOUDFLARE_ANALYTICS_READ_TOKEN=...
+node scripts/traffic-report.mjs actors 7      # human vs agent vs bot
+node scripts/traffic-report.mjs providers 7   # ChatGPT, Claude, Perplexity, ...
+node scripts/traffic-report.mjs sources 7     # ?source=, utm_source, referrer
+node scripts/traffic-report.mjs routes 7
+node scripts/traffic-report.mjs responses 7   # API status and latency
+node scripts/traffic-report.mjs actors 7 --sql  # print the query only
+```
+
+Every eligible request is written, so low-traffic counts are exact unless Cloudflare
+samples at storage (`max_sample_interval > 1`). Counts are requests, not unique visitors;
+static/CDN-cached responses are not seen. The free plan allows 100,000 data points/day
+and keeps data for three months.
+
 ## Local Development
 
 ### 1. Install dependencies
