@@ -6,4 +6,6 @@ interface CloudflareEnv {
   SESSION_SECRET: string;
   MCP_SERVER_SECRET: string;
   MCP_WORKER_URL?: string;
+  TRAFFIC_ANALYTICS?: AnalyticsEngineDataset;
+  ANALYTICS_ENABLED?: string;
 }

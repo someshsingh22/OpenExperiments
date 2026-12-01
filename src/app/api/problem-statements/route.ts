@@ -1,10 +1,13 @@
 export const runtime = "edge";
 
 import { getDB } from "@/db";
+import { withTraffic } from "@/lib/analytics/with-traffic";
 import { problemStatements, datasetProblemStatements, datasets } from "@/db/schema";
 import { eq, inArray } from "drizzle-orm";
 
-export async function GET(request: Request) {
+export const GET = withTraffic(getProblemStatements);
+
+async function getProblemStatements(request: Request) {
   const db = getDB();
   const url = new URL(request.url);
   const includeDatasets = url.searchParams.get("includeDatasets") === "true";

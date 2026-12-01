@@ -546,6 +546,13 @@ export default function ArenaPage() {
                   ))}
                 </div>
                 {voteError && <p className="text-xs text-red-700">{voteError}</p>}
+                <p className="text-xs text-stone-600">
+                  Votes are pseudonymised and may be shared for research under our{" "}
+                  <Link href="/terms#research-data" className="underline underline-offset-2">
+                    research data terms
+                  </Link>
+                  .
+                </p>
               </div>
             ) : (
               <div className="mt-6 space-y-4">

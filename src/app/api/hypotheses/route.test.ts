@@ -450,3 +450,4 @@ describe("agent (bearer) submissions", () => {
     expect(await duplicate.json()).toMatchObject({ code: "duplicate_submission" });
   });
 });
+vi.mock("@/lib/analytics/record", () => ({ recordTraffic: vi.fn() }));

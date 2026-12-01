@@ -1,13 +1,16 @@
 export const runtime = "edge";
 
 import { getDB } from "@/db";
+import { withTraffic } from "@/lib/analytics/with-traffic";
 import { hypotheses, experiments, experimentResults, comments } from "@/db/schema";
 import { eq, inArray } from "drizzle-orm";
 import { readHypothesisDetailChunks } from "@/lib/hypothesis-detail-chunks";
 import { enforceRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 import { rejectBearer } from "@/lib/agent";
 
-export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
+export const GET = withTraffic(getHypothesis);
+
+async function getHypothesis(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const db = getDB();
 

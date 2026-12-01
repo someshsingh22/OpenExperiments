@@ -5,6 +5,11 @@ compatibility_flags = ["nodejs_compat"]
 
 [vars]
 NODE_VERSION = "20"
+ANALYTICS_ENABLED = "false"
+
+[[analytics_engine_datasets]]
+binding = "TRAFFIC_ANALYTICS"
+dataset = "openexperiments_traffic"
 
 [[d1_databases]]
 binding = "DB"

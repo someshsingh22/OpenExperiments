@@ -1,10 +1,13 @@
 export const runtime = "edge";
 
 import { getDB } from "@/db";
+import { withTraffic } from "@/lib/analytics/with-traffic";
 import { datasets, datasetProblemStatements, problemStatements, experiments } from "@/db/schema";
 import { eq } from "drizzle-orm";
 
-export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+export const GET = withTraffic(getDataset);
+
+async function getDataset(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const db = getDB();
 
