@@ -5,10 +5,17 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth-provider";
 import { ArrowRight } from "lucide-react";
+import { isSafeReturnTo } from "@/lib/safe-redirect";
 
 export default function CompleteProfilePage() {
   const { user, loading, refresh, setShowAuthModal } = useAuth();
   const router = useRouter();
+  const done = () => {
+    const returnTo = new URLSearchParams(window.location.search).get("returnTo");
+    // Full navigation: returnTo may be an API route (e.g. the MCP connector authorize step).
+    if (returnTo && isSafeReturnTo(returnTo)) window.location.assign(returnTo);
+    else router.push("/");
+  };
   const [name, setName] = useState("");
   const [position, setPosition] = useState("");
   const [scholarUrl, setScholarUrl] = useState("");
@@ -98,7 +105,7 @@ export default function CompleteProfilePage() {
       }
 
       await refresh();
-      router.push("/");
+      done();
     } catch {
       setError("Network error. Please try again.");
     } finally {
@@ -249,7 +256,7 @@ export default function CompleteProfilePage() {
           </button>
           <button
             type="button"
-            onClick={() => router.push("/")}
+            onClick={done}
             className="text-sm text-stone-600 hover:text-stone-900"
           >
             Skip for now

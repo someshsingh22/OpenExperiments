@@ -19,3 +19,9 @@ export function decodeSafeReturnTo(value: string | null): string | null {
     return null;
   }
 }
+
+/** Where to send a user after sign-in; new users finish their profile first, then resume. */
+export function postLoginPath(returnTo: string | null, isNewUser: boolean): string {
+  if (returnTo && isNewUser) return `/complete-profile?returnTo=${encodeURIComponent(returnTo)}`;
+  return returnTo ?? (isNewUser ? "/complete-profile" : "/");
+}
