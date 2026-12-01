@@ -10,8 +10,8 @@ create a free account at **https://openexperiments.pages.dev/settings/mcp** and 
 
 ## Install
 
-Remote (OAuth, no token): add `https://openexperiments-mcp.singhksomesh.workers.dev/mcp` as a custom connector (Claude.ai, ChatGPT), or run
-`claude mcp add --transport http openexperiments https://openexperiments-mcp.singhksomesh.workers.dev/mcp`.
+Remote (OAuth, no token): add `https://mcp.openexperiments.workers.dev/mcp` as a custom connector (Claude.ai, ChatGPT), or run
+`claude mcp add --transport http openexperiments https://mcp.openexperiments.workers.dev/mcp`.
 
 Local (stdio, Node ≥ 20):
 
