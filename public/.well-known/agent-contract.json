@@ -55,7 +55,7 @@
     "retry": "Honor actual 429 responses and Retry-After; use caching and conditional requests where supported."
   },
   "analytics": {
-    "measurement": "Sampled public page arrivals and instrumented read API handler responses, with status and coarse handler latency for those APIs.",
+    "measurement": "Public page arrivals and instrumented read API handler responses, with status and coarse handler latency for those APIs.",
     "privacy": "No custom IP, visitor ID, session, request body, full URL, or raw user-agent storage.",
     "opt_out_headers": { "Sec-GPC": "1", "DNT": "1" },
     "limitations": "Page middleware cannot observe final status or latency. API handler time excludes response-body streaming and network delivery; handler errors are not labelled as observed HTTP 500s. Static/CDN-served and pre-execution blocked requests may be unobserved. Inferences are not verified identities."

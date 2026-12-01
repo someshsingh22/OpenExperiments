@@ -13,7 +13,6 @@ describe("edge telemetry failure isolation", () => {
     mocks.context.mockReturnValue({
       env: {
         ANALYTICS_ENABLED: "true",
-        ANALYTICS_SAMPLE_RATE: "1",
         TRAFFIC_ANALYTICS: { writeDataPoint },
       },
     });
@@ -24,26 +23,28 @@ describe("edge telemetry failure isolation", () => {
   });
 
   it.each([
-    ["binding", { ANALYTICS_ENABLED: "true", ANALYTICS_SAMPLE_RATE: "1" }],
-    ["configuration", { ANALYTICS_ENABLED: "true", ANALYTICS_SAMPLE_RATE: "invalid" }],
-    ["disabled", { ANALYTICS_ENABLED: "false" }],
-  ])("reports missing or invalid %s without affecting the response", async (_label, env) => {
+    ["binding missing", "true", false],
+    ["disabled", "false", true],
+  ])("is a silent no-op when %s", async (_label, enabled, bound) => {
     const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
-    mocks.context.mockReturnValue({ env });
+    const writeDataPoint = vi.fn();
+    mocks.context.mockReturnValue({
+      env: {
+        ANALYTICS_ENABLED: enabled,
+        TRAFFIC_ANALYTICS: bound ? { writeDataPoint } : undefined,
+      },
+    });
     const { recordTraffic } = await import("./record");
-    const req = new Request("https://openexperiments.ai/explore?secret=PRIVATE");
-    expect(() => recordTraffic(req)).not.toThrow();
-    recordTraffic(req);
-    expect(warning).toHaveBeenCalledTimes(1);
-    expect(JSON.stringify(warning.mock.calls)).not.toContain("PRIVATE");
+    expect(() => recordTraffic(new Request("https://openexperiments.ai/explore"))).not.toThrow();
+    expect(writeDataPoint).not.toHaveBeenCalled();
+    expect(warning).not.toHaveBeenCalled();
   });
 
-  it("logs a bounded warning on write failure", async () => {
+  it("logs a generic warning on write failure", async () => {
     const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
     mocks.context.mockReturnValue({
       env: {
         ANALYTICS_ENABLED: "true",
-        ANALYTICS_SAMPLE_RATE: "1",
         TRAFFIC_ANALYTICS: {
           writeDataPoint: () => {
             throw new Error("PRIVATE upstream details");

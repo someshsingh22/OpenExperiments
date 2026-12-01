@@ -121,7 +121,7 @@ read APIs record returned status and a handler-latency bucket: below 50 ms,
 handler_error, not an assumed HTTP 500. Page middleware records arrivals, with
 status/latency marked not_observed. Timing excludes body streaming, network
 delivery, and middleware time. Pre-execution CDN hits or blocked requests may
-be absent. Counts are sampled requests, not unique visitors.
+be absent. Counts are requests, not unique visitors.
 
 Custom analytics are skipped for Sec-GPC: 1 or DNT: 1. These opt-outs concern
 analytics, not essential account functionality, abuse prevention, or the vote

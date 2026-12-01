@@ -29,23 +29,20 @@ if (
   );
   process.exit(1);
 }
+const filter =
+  {
+    responses: "AND blob2 = 'api'",
+    routes: "",
+  }[report] ?? "AND blob2 = 'document_request'";
+// Every request is written; _sample_interval is only above 1 if Cloudflare samples at storage.
 const sql = `SELECT ${dimensions[report]},
-  SUM(_sample_interval / double1) AS estimated_requests,
-  COUNT() AS retained_sample_rows,
-  MIN(double1) AS min_application_sample_rate,
-  MAX(double1) AS max_application_sample_rate
+  SUM(_sample_interval) AS requests,
+  MAX(_sample_interval) AS max_sample_interval
 FROM openexperiments_traffic
 WHERE timestamp >= NOW() - INTERVAL '${Number(days)}' DAY
-  AND blob1 IN ('1', '2') AND double1 > 0
-  ${
-    report === "responses"
-      ? "AND blob1 = '2' AND blob3 LIKE '/api/%'"
-      : report === "routes"
-        ? ""
-        : "AND blob2 = 'document_request'"
-  }
+  AND blob1 = '1' ${filter}
 GROUP BY ${groups[report]}
-ORDER BY estimated_requests DESC
+ORDER BY requests DESC
 LIMIT 100`;
 
 if (sqlOnly) {
@@ -75,20 +72,8 @@ if (sqlOnly) {
       );
       process.exitCode = 1;
     } else {
-      const result = await response.json();
-      console.log(
-        JSON.stringify(
-          {
-            coverage:
-              "Instrumented dynamic requests only, excluding privacy opt-outs; not unique visitors. Browser analytics is separate. Zero rows do not establish zero traffic.",
-            counting:
-              "Estimates include application probability and Analytics Engine storage sampling.",
-            result,
-          },
-          null,
-          2,
-        ),
-      );
+      const { data } = await response.json();
+      console.table(data);
     }
   } catch {
     console.error("Analytics query failed (network, timeout, or invalid response).");

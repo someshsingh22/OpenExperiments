@@ -257,23 +257,10 @@ export function latencyBucket(durationMs: number): string {
   return "gte_1000ms";
 }
 
-export function trafficPoint(
-  request: Request,
-  probability: number,
-  random = Math.random,
-  response?: ResponseMeasurement,
-) {
-  if (!Number.isFinite(probability) || probability <= 0 || probability > 1) {
-    throw new Error("Invalid analytics sample rate");
-  }
+export function trafficPoint(request: Request, response?: ResponseMeasurement) {
   const url = new URL(request.url);
   const route = routeTemplate(url.pathname);
-  if (
-    !route ||
-    !["GET", "HEAD"].includes(request.method) ||
-    privacyOptOut(request.headers) ||
-    random() >= probability
-  ) {
+  if (!route || !["GET", "HEAD"].includes(request.method) || privacyOptOut(request.headers)) {
     return null;
   }
   const classified = classifyTraffic(request.headers);
@@ -287,7 +274,7 @@ export function trafficPoint(
   return {
     indexes: [kind],
     blobs: [
-      "2",
+      "1",
       kind,
       route,
       request.method,
@@ -302,6 +289,5 @@ export function trafficPoint(
       response ? String(response.status) : "not_observed",
       response ? latencyBucket(response.durationMs) : "not_observed",
     ],
-    doubles: [probability],
   };
 }

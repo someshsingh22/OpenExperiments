@@ -6,5 +6,4 @@ interface CloudflareEnv {
   SESSION_SECRET: string;
   TRAFFIC_ANALYTICS?: AnalyticsEngineDataset;
   ANALYTICS_ENABLED?: string;
-  ANALYTICS_SAMPLE_RATE?: string;
 }

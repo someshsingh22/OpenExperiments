@@ -30,7 +30,6 @@ describe("human and agent evidence", () => {
         "x-openexperiments-agent": "claude",
         "x-openexperiments-contract": "1",
       }),
-      1,
     );
     expect(point?.blobs.slice(4, 10)).toEqual([
       "agent_declared",
@@ -43,7 +42,7 @@ describe("human and agent evidence", () => {
   });
 
   it("does not classify an LLM referral as an agent", () => {
-    const point = trafficPoint(request("/explore?source=ChatGPT", browserHeaders), 1);
+    const point = trafficPoint(request("/explore?source=ChatGPT", browserHeaders));
     expect(point?.blobs[4]).toBe("human_likely");
     expect(point?.blobs[8]).toBe("chatgpt");
     expect(classifyTraffic(new Headers())).toMatchObject({ actor: "unknown" });
@@ -100,7 +99,6 @@ describe("privacy and attribution", () => {
         referer: "https://chatgpt.com/c/private-conversation?token=PRIVATE",
         "user-agent": "PRIVATE",
       }),
-      1,
     );
     expect(point?.blobs[2]).toBe("/hypothesis/:id");
     expect(point?.blobs[8]).toBe("chatgpt");
@@ -112,7 +110,7 @@ describe("privacy and attribution", () => {
   });
 
   it.each(["sec-gpc", "dnt"])("excludes opt-out %s", (header) => {
-    expect(trafficPoint(request("/explore", { [header]: "1" }), 1)).toBeNull();
+    expect(trafficPoint(request("/explore", { [header]: "1" }))).toBeNull();
   });
 
   it("does not load browser analytics for previews or privacy opt-outs", () => {
@@ -133,11 +131,11 @@ describe("privacy and attribution", () => {
     "/robots.txt",
     "/profile/id",
   ])("excludes non-traffic or sensitive surface %s", (path) => {
-    expect(trafficPoint(request(path), 1)).toBeNull();
+    expect(trafficPoint(request(path))).toBeNull();
   });
 
   it("does not record mutation payloads", () => {
-    expect(trafficPoint(request("/api/hypotheses", {}, "POST"), 1)).toBeNull();
+    expect(trafficPoint(request("/api/hypotheses", {}, "POST"))).toBeNull();
   });
 });
 
@@ -158,9 +156,9 @@ describe("request counting and sampling", () => {
   });
 
   it("distinguishes measured API responses from unobserved page outcomes", () => {
-    expect(trafficPoint(request(), 1)?.blobs.slice(12)).toEqual(["not_observed", "not_observed"]);
+    expect(trafficPoint(request())?.blobs.slice(12)).toEqual(["not_observed", "not_observed"]);
     expect(
-      trafficPoint(request("/api/datasets/missing"), 1, () => 0, {
+      trafficPoint(request("/api/datasets/missing"), {
         status: 404,
         durationMs: 200,
       })?.blobs.slice(12),
@@ -174,16 +172,7 @@ describe("request counting and sampling", () => {
     ["/explore", {}, "HEAD", "head"],
     ["/api/hypotheses", {}, "GET", "api"],
   ])("separates navigation from %s %s", (path, headers, method, kind) => {
-    expect(trafficPoint(request(path, headers, method), 1)?.blobs[1]).toBe(kind);
-  });
-
-  it("includes probability for unbiased estimates and excludes unsampled arrivals", () => {
-    const sampled = trafficPoint(request(), 0.25, () => 0.2);
-    expect(sampled?.doubles).toEqual([0.25]);
-    expect(trafficPoint(request(), 0.25, () => 0.25)).toBeNull();
-    // Four expected arrivals for one retained event; storage sampling composes separately.
-    expect(2 / sampled!.doubles[0]).toBe(8);
-    expect(() => trafficPoint(request(), 0)).toThrow("sample rate");
+    expect(trafficPoint(request(path, headers, method))?.blobs[1]).toBe(kind);
   });
 
   it("keeps middleware constrained to the declared route inventory", () => {

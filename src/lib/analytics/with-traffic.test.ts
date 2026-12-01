@@ -11,7 +11,6 @@ describe("read API response telemetry", () => {
     mocks.context.mockReturnValue({
       env: {
         ANALYTICS_ENABLED: "true",
-        ANALYTICS_SAMPLE_RATE: "1",
         TRAFFIC_ANALYTICS: { writeDataPoint: mocks.writeDataPoint },
       },
     });

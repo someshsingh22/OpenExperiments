@@ -53,163 +53,50 @@ A platform for hypothesis generation, crowdsourced ranking, and empirical testin
 └── next.config.ts                # Next.js config
 ```
 
-## Traffic analytics (free-first, opt-in)
+## Traffic analytics
 
-The website has two separate measurements: **Cloudflare Web Analytics** for
-JavaScript-observed browser page views/performance, and **Workers Analytics Engine**
-for sampled arrivals at existing dynamic research pages and read APIs. Neither
-proves human identity. Do not add the two counts together or infer agent counts by
-subtracting browser views from request totals. MCP telemetry and contribution
-funnels are not implemented.
+Two free, cookieless Cloudflare measurements:
 
-Custom actor classes are `agent_declared`, `ai_bot_likely`, `other_bot_likely`,
-`human_likely`, and `unknown`. Agent headers and crawler signatures are spoofable.
-Headless browsers can execute JavaScript; ordinary HTTP clients are not necessarily
-LLMs. Conflicting evidence remains unknown. `source=chatgpt` is referral attribution,
-**not** proof that an agent made the request.
+- **Workers Analytics Engine** (`src/middleware.ts`, `src/lib/analytics/`): one event per
+  request to public research pages and read APIs, classified as `agent_declared`,
+  `ai_bot_likely`, `other_bot_likely`, `human_likely`, or `unknown`, with a bounded source
+  (`?source=`, `utm_source`, or referrer category). Read APIs also record status and a
+  latency bucket. No IPs, user IDs, raw URLs, or raw user agents are stored. Requests with
+  `Sec-GPC: 1` or `DNT: 1` are skipped.
+- **Cloudflare Web Analytics** (`src/components/web-analytics.tsx`): browser page views,
+  loaded only when `NEXT_PUBLIC_CF_WEB_ANALYTICS_TOKEN` is set and GPC/DNT are off.
 
-### Production activation
+Classification is heuristic: headers and user agents can be spoofed, and `source=chatgpt`
+is a referral, not proof of an agent. Agents can identify themselves as described in
+`/llms.txt` and `/.well-known/agent-contract.json`.
 
-Collection is disabled by default; no account resources are provisioned by local
-builds. Activation/deployment requires an explicit operator action:
+### Enable in production
 
-1. Keep the `TRAFFIC_ANALYTICS` binding in `wrangler.toml`. Analytics Engine creates
-   `openexperiments_traffic` on the first production write. Set `ANALYTICS_ENABLED`
-   to `"true"` in the production Wrangler configuration and retain a valid
-   `ANALYTICS_SAMPLE_RATE` such as `"1"` or `"0.1"`. Use `"false"` in preview config.
-   Wrangler-configured variables are authoritative; do not assume dashboard edits
-   override them. Local and preview hostnames are excluded independently.
-2. Create a Web Analytics site for `openexperiments.ai` and copy its public beacon
-   token into build-time `NEXT_PUBLIC_CF_WEB_ANALYTICS_TOKEN`. **Disable automatic
-   Pages/proxy beacon injection** and use this manual installation only, so the
-   browser privacy precheck is applied and views are not duplicated. Rebuild after
-   changing the public token. Without it, no manual beacon loads.
-3. Deploy through the normal website workflow only after checking production
-   adapter output and account-wide quotas. Verify requests, then query the dataset.
-   Test initial loads and Next.js client navigation in the Web Analytics dashboard;
-   do not invent custom page-view beacons to compensate for unverified behavior.
+1. Set `ANALYTICS_ENABLED = "true"` in `wrangler.toml` (the `TRAFFIC_ANALYTICS` dataset is
+   created on first write). Only `openexperiments.ai` and `openexperiments.pages.dev`
+   are recorded.
+2. Optional: create a Web Analytics site, set its public token as
+   `NEXT_PUBLIC_CF_WEB_ANALYTICS_TOKEN` at build time, and turn off Cloudflare's automatic
+   beacon injection to avoid double counting.
 
-The discovery files link to `/terms`, `/terms#research-license`, and `/cookies`.
-Those pages live on the separate `legal/terms-cookies-policy` branch; include that
-branch's reviewed legal changes in the release before publishing these links.
-`llms-full.txt` describes public pages, read API parameters, identification,
-attribution, licensing, and measurement limitations. It grants no crawling or
-authentication permissions beyond the existing policies.
+### Reports
 
-The server only writes on `openexperiments.ai` and `openexperiments.pages.dev`.
-Extend `ANALYTICS_HOSTS` deliberately if the production hostname changes. Privacy
-opt-outs (`Sec-GPC: 1` or `DNT: 1`) exclude custom events. The manual browser loader
-checks GPC/DNT before loading Cloudflare's script. This does not assert what an
-automatically injected script honors or retract vendor data already sent.
-
-**Custom event privacy:** no IPs/hashes, visitor/session/user IDs, auth headers,
-request bodies, raw user-agent strings, query text, full URLs, or object IDs are
-stored. Routes use templates; sources/providers/referrers use bounded buckets.
-Cloudflare Web Analytics is a separate vendor-managed browser product that may
-process page URL/referrer information; review its current privacy documentation
-and site URL content before enabling it. Custom exclusions do not control the
-vendor's event schema.
-
-### Agent contract and attribution
-
-`/llms.txt` and `/.well-known/agent-contract.json` describe the voluntary v1
-convention. Robots permissions are unchanged: public pages are allowed, `/api/`
-and `/complete-profile` remain disallowed for crawling.
+With an **Account Analytics Read** token (never commit it):
 
 ```bash
-curl 'https://openexperiments.ai/explore?source=claude' \
-  -H 'X-OpenExperiments-Actor: agent' \
-  -H 'X-OpenExperiments-Agent: claude' \
-  -H 'X-OpenExperiments-Contract: 1'
-```
-
-`source` takes precedence over `utm_source`, then a normalized referring-site
-category, then `direct_or_unknown`. Well-formed unknown labels become `other`;
-malformed, oversized, and duplicate values are ignored and flagged. Internal
-referrers do not imply a remembered acquisition source. Attribution is not
-persisted with cookies/localStorage or appended to internal links.
-
-Headers do not grant permissions or authenticate an agent. Respect source rights,
-robots rules, access controls, caching, supported conditional requests, and actual
-429/Retry-After responses.
-
-### Reporting and coverage
-
-Use Cloudflare's Web Analytics dashboard for the browser baseline. For custom
-request data, use an operator-only **Account Analytics Read** token, never a public
-environment variable or committed credential:
-
-```bash
-node scripts/traffic-report.mjs actors 7 --sql
-# With CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_ANALYTICS_READ_TOKEN in the shell:
-node scripts/traffic-report.mjs actors 7
-node scripts/traffic-report.mjs providers 7
-node scripts/traffic-report.mjs sources 7
+export CLOUDFLARE_ACCOUNT_ID=... CLOUDFLARE_ANALYTICS_READ_TOKEN=...
+node scripts/traffic-report.mjs actors 7      # human vs agent vs bot
+node scripts/traffic-report.mjs providers 7   # ChatGPT, Claude, Perplexity, ...
+node scripts/traffic-report.mjs sources 7     # ?source=, utm_source, referrer
 node scripts/traffic-report.mjs routes 7
-node scripts/traffic-report.mjs responses 7
+node scripts/traffic-report.mjs responses 7   # API status and latency
+node scripts/traffic-report.mjs actors 7 --sql  # print the query only
 ```
 
-Actors/providers/sources report document requests only. Routes separate document,
-API, RSC, prefetch, and HEAD requests. Responses reports observed read API handler
-statuses and latency buckets. The seven instrumented read APIs record once in a
-shared handler wrapper instead of recording again in middleware. Status is the
-returned `Response.status`; thrown handlers are `handler_error`, not an assumed
-HTTP 500. Handler timing ends when a Response is returned and excludes middleware,
-body streaming, and network delivery. Page middleware can only observe arrivals,
-so page status/latency are `not_observed`, never a fabricated 200 or page-load time.
-A document request does not establish a rendered page or unique visitor.
-
-Schema v2 retains `blob1..12`: version, kind, route template, method, actor, evidence,
-provider, purpose, source, attribution basis, referrer category, validation.
-`blob13` is response status (`not_observed` for page arrivals, `handler_error` for
-thrown handlers); `blob14` is handler latency (`lt_50ms`, `50_199ms`, `200_999ms`,
-`gte_1000ms`, or `not_observed`). Raw duration is not stored. Existing reports
-include both v1 and v2 rows; responses reports only v2 API rows.
-`double1` is application inclusion probability; `index1` is request kind.
-Estimates use `SUM(_sample_interval / double1)` to account for both application
-sampling and Analytics Engine storage sampling. `COUNT()` is retained sample rows,
-not total requests. Sampling rates appear in each report.
-
-Static responses, CDN responses served before application execution, blocked/
-challenged requests, privacy opt-outs, and quota-related losses may be unobserved.
-The middleware matcher does not add a catch-all or instrument static assets.
-Existing adapter routing still determines which requests invoke Pages Functions;
-do not assume every public asset already bypasses the Worker. Database query-cache
-hits are different from pre-execution CDN hits and can still be counted.
-
-Missing production configuration/bindings and synchronous write failures emit
-bounded warnings (once per operation per isolate) without request data and without
-changing application responses. Analytics Engine background ingestion has no
-per-event acknowledgement: confirm data in the dataset. Zero rows, missing data,
-or a disabled collector must not be interpreted as zero traffic.
-
-### Free budget and future additions
-
-As documented November 25, 2026, Workers/Pages Functions Free share **100,000 dynamic
-requests/day** at account level with 10 ms CPU per invocation. Analytics Engine
-publishes **100,000 points/day**, **10,000 read queries/day**, and **three months**
-retention. Its pricing page currently says usage is not yet billed; this is not a
-promise of permanent unlimited free service.
-
-Keep expected writes below 80,000/day as an operating target, reserving headroom
-and accounting for other account workloads. Reduce the configured inclusion
-probability before projected writes approach that target. This is not a globally
-enforced cap; isolate-local counters cannot provide one. Inspect Cloudflare usage
-and warnings regularly. **Sampling does not reduce Worker invocations**: approaching
-the shared request limit needs a separate caching/traffic-control decision or an
-explicitly approved paid upgrade. Exceeding it can affect website availability.
-
-Later additions, requiring separate scope/privacy/budget decisions: MCP tool-call
-provenance and deduplication; successful submissions/votes/results and funnels;
-full static/CDN HTML coverage through edge instrumentation or available request
-logs; verified bot signals and abuse controls; private dashboards; longer-lived
-aggregate exports; paid capacity. These are not implemented.
-
-References: [Web Analytics setup](https://developers.cloudflare.com/web-analytics/get-started/),
-[Analytics Engine pricing](https://developers.cloudflare.com/analytics/analytics-engine/pricing/),
-[retention/limits](https://developers.cloudflare.com/analytics/analytics-engine/limits/),
-[Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/),
-[bot score availability](https://developers.cloudflare.com/bots/concepts/bot-score/).
+Every eligible request is written, so low-traffic counts are exact unless Cloudflare
+samples at storage (`max_sample_interval > 1`). Counts are requests, not unique visitors;
+static/CDN-cached responses are not seen. The free plan allows 100,000 data points/day
+and keeps data for three months.
 
 ## Local Development
 
