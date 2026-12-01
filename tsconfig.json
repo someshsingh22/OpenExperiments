@@ -33,5 +33,5 @@
     ".next/types/**/*.ts",
     "next-env.d.ts"
   ],
-  "exclude": ["node_modules", "mcp-server"]
+  "exclude": ["node_modules", "mcp-server", "mcp-worker"]
 }
