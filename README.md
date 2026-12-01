@@ -72,9 +72,9 @@ is a referral, not proof of an agent. Agents can identify themselves as describe
 
 ### Enable in production
 
-1. Set `ANALYTICS_ENABLED = "true"` in `wrangler.toml` (the `TRAFFIC_ANALYTICS` dataset is
-   created on first write). Only `openexperiments.ai` and `openexperiments.pages.dev`
-   are recorded.
+1. Recording is on via `ANALYTICS_ENABLED = "true"` in `wrangler.toml` (set `"false"` to
+   pause; the `TRAFFIC_ANALYTICS` dataset is created on first write). Only
+   `openexperiments.ai` and `openexperiments.pages.dev` are recorded.
 2. Optional: create a Web Analytics site, set its public token as
    `NEXT_PUBLIC_CF_WEB_ANALYTICS_TOKEN` at build time, and turn off Cloudflare's automatic
    beacon injection to avoid double counting.
