@@ -98,7 +98,7 @@ describe("buildZenodoMetadata", () => {
     });
     expect(m.related_identifiers).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ identifier: "https://openexperiments.ai/hypothesis/h-1" }),
+        expect.objectContaining({ identifier: "https://openexperiments.pages.dev/hypothesis/h-1" }),
         expect.objectContaining({ identifier: "10.1/abc", relation: "references" }),
       ]),
     );
