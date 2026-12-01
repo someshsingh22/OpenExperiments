@@ -4,9 +4,8 @@ import type { Metadata } from "next";
 import { McpSettingsClient } from "@/components/mcp-settings-client";
 
 export const metadata: Metadata = {
-  title: "AI / MCP access",
-  description: "Connect AI assistants to OpenExperiments and manage MCP access tokens.",
-  robots: { index: false, follow: false },
+  title: "Use with AI",
+  description: "Connect Claude, ChatGPT, Cursor, VS Code, or any MCP client to OpenExperiments.",
 };
 
 export default function McpSettingsPage() {

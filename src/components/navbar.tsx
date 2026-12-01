@@ -236,7 +236,7 @@ export function Navbar() {
                         className="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm text-stone-600 transition-colors hover:bg-stone-50 hover:text-stone-900"
                       >
                         <Bot className="h-3.5 w-3.5" />
-                        AI / MCP access
+                        Use with AI
                       </Link>
                       <button
                         onClick={async () => {
@@ -348,7 +348,7 @@ export function Navbar() {
                     onClick={() => setMobileOpen(false)}
                     className="block rounded-md px-3 py-2 text-sm font-medium text-stone-500"
                   >
-                    AI / MCP access
+                    Use with AI
                   </Link>
                   <button
                     onClick={async () => {

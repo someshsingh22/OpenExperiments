@@ -49,8 +49,13 @@ Claude Desktop (`claude_desktop_config.json`), Cursor (`.cursor/mcp.json`) and V
 | `submit_hypothesis`      | Create a hypothesis (`source`: `human_agent` / `ai_agent`)                  | 1 request                 | Agent + Human 10/day, Agent only 3/day |
 | `submit_experiment`      | Register an experiment for a hypothesis                                     | 1 request                 | shares the submit limits               |
 
-Prompts: `collaborate-on-hypothesis`, `agent-hypothesis`, `design-experiment`, `ideate`. Resources:
-`openexperiments://guide/{topic}`. The guide text is generated from `../skills/openexperiments/references/*.md`
+Prompts: `collaborate-on-hypothesis`, `agent-hypothesis`, `design-experiment`, `ideate`.
+
+**Skill included.** The server implements the [MCP Skills extension](https://modelcontextprotocol.io/extensions/skills/overview)
+(`io.modelcontextprotocol/skills`): `skills/list` / `skills/get` return the OpenExperiments Agent Skill with sha256 digests,
+and its files are resources at `skill://openexperiments/SKILL.md` and `skill://openexperiments/references/<name>.md`.
+Connecting the MCP is therefore enough; no separate skill install is needed in hosts that support the extension.
+The content and digests are generated from `../skills/openexperiments/` at build time
 (`npm run generate:content`, run automatically before `npm run build`).
 
 For `human_agent` submissions the agent must show the user the exact payload and get explicit approval before

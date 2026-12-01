@@ -61,6 +61,11 @@ export function Footer() {
                       Submit Hypothesis
                     </Link>
                   </li>
+                  <li>
+                    <Link href="/settings/mcp" className={footerLink}>
+                      Use with AI
+                    </Link>
+                  </li>
                 </ul>
               </div>
             </div>

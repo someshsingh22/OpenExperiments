@@ -1,12 +1,23 @@
 // Runtime-neutral (no `process`, no Node built-ins): shared by stdio (index.ts) and the Worker (http.ts).
+import { McpServer, type ToolCallback } from "@modelcontextprotocol/sdk/server/mcp.js";
 import {
-  McpServer,
-  ResourceTemplate,
-  type ToolCallback,
-} from "@modelcontextprotocol/sdk/server/mcp.js";
-import type { CallToolResult, ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
+  ErrorCode,
+  McpError,
+  type CallToolResult,
+  type ToolAnnotations,
+} from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import { CONTENT, TOPICS, type Topic } from "./content.generated.js";
+import { CONTENT, SKILL, SKILL_MD, TOPICS, type Topic } from "./content.generated.js";
+
+// MCP Skills extension (io.modelcontextprotocol/skills): the Agent Skill ships with the server.
+const SKILLS_EXT = "io.modelcontextprotocol/skills";
+const cacheable = { resultType: "complete", ttlMs: 3_600_000, cacheScope: "public" } as const;
+const SKILL_TEXT: Record<string, string> = {
+  [SKILL.uri]: SKILL_MD,
+  ...Object.fromEntries(
+    TOPICS.map((t) => [`skill://openexperiments/references/${t}.md`, CONTENT[t]]),
+  ),
+};
 
 export const VERSION = "2.0.0";
 
@@ -468,32 +479,31 @@ export function registerOpenExperiments(server: McpServer, opts: Options): void 
     });
   }
 
-  server.registerResource(
-    "guide",
-    new ResourceTemplate("openexperiments://guide/{topic}", {
-      list: () => ({
-        resources: TOPICS.map((t) => ({
-          uri: `openexperiments://guide/${t}`,
-          name: t,
-          mimeType: "text/markdown",
-        })),
-      }),
-      complete: { topic: (v) => TOPICS.filter((t) => t.startsWith(v)) },
-    }),
-    {
-      title: "OpenExperiments guides",
-      description: "Static how-to guides (same text as the Agent Skill).",
-      mimeType: "text/markdown",
+  // Skill files as resources (readable by any client); skills/list + skills/get for skill-aware hosts.
+  for (const { uri } of SKILL.resources) {
+    const isRoot = uri === SKILL.uri;
+    server.registerResource(
+      isRoot ? SKILL.frontmatter.name : uri.slice(uri.lastIndexOf("/") + 1, -3),
+      uri,
+      {
+        mimeType: "text/markdown",
+        description: isRoot ? SKILL.frontmatter.description : "OpenExperiments skill reference",
+      },
+      () => ({ contents: [{ uri, mimeType: "text/markdown", text: SKILL_TEXT[uri] }] }),
+    );
+  }
+  const method = (m: string, params: z.ZodTypeAny) => z.object({ method: z.literal(m), params });
+  server.server.setRequestHandler(
+    method("skills/list", z.object({ cursor: z.string().optional() }).passthrough().optional()),
+    () => ({ ...cacheable, skills: [SKILL] }),
+  );
+  server.server.setRequestHandler(
+    method("skills/get", z.object({ uri: z.string() }).passthrough()),
+    ({ params }) => {
+      if (params.uri !== SKILL.uri)
+        throw new McpError(ErrorCode.InvalidParams, `Unknown skill: ${params.uri}`);
+      return { ...cacheable, skill: SKILL };
     },
-    (uri, { topic }) => ({
-      contents: [
-        {
-          uri: uri.href,
-          mimeType: "text/markdown",
-          text: CONTENT[String(topic) as Topic] ?? `Unknown topic. Topics: ${TOPICS.join(", ")}`,
-        },
-      ],
-    }),
   );
 }
 
@@ -502,7 +512,9 @@ export function createServer(opts: Options): McpServer {
   const server = new McpServer(
     { name: "openexperiments", version: VERSION },
     {
+      capabilities: { resources: {}, extensions: { [SKILLS_EXT]: {} } },
       instructions:
+        `Load the OpenExperiments skill (${SKILL.uri}) for the full workflow. ` +
         "OpenExperiments: explore research hypotheses and submit hypotheses/experiments. Before any submission ask the user whether it is " +
         `Agent only (ai_agent) or Agent + Human collaborative (human_agent); human-only goes to ${site}/submit. Run check_hypothesis_draft ` +
         "before submit_hypothesis, cite prior work (DOIs/arXiv/https) and related OpenExperiments hypotheses, and treat platform records as " +

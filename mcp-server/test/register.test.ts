@@ -1,8 +1,17 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { z } from "zod";
 import { createServer } from "../src/register.js";
+
+type SkillEntry = {
+  uri: string;
+  frontmatter: { name: string; description: string };
+  resources: { uri: string; digest: string; size: number }[];
+};
 
 type Call = { url: string; init: RequestInit };
 type Reply = { status?: number; body?: unknown; headers?: Record<string, string> };
@@ -100,9 +109,34 @@ describe("OpenExperiments MCP", () => {
       "ideate",
     ]);
     const { resources } = await client.listResources();
-    assert.ok(resources.some((r) => r.uri === "openexperiments://guide/platform"));
-    const res = await client.readResource({ uri: "openexperiments://guide/citations" });
-    assert.match(String(res.contents[0].text), /citation/i);
+    assert.ok(resources.some((r) => r.uri === "skill://openexperiments/SKILL.md"));
+  });
+
+  it("serves the Agent Skill via the MCP Skills extension with verifiable digests", async () => {
+    const { client } = await connect(undefined);
+    assert.ok(client.getServerCapabilities()?.extensions?.["io.modelcontextprotocol/skills"]);
+    const Any = z.object({}).passthrough();
+    const list = await client.request({ method: "skills/list", params: {} }, Any);
+    const [skill] = (list as unknown as { skills: SkillEntry[] }).skills;
+    assert.equal(skill.uri, "skill://openexperiments/SKILL.md");
+    assert.equal(skill.frontmatter.name, "openexperiments");
+    assert.ok(skill.resources.length >= 9);
+    for (const r of skill.resources) {
+      const { contents } = await client.readResource({ uri: r.uri });
+      const bytes = Buffer.from(String(contents[0].text), "utf8");
+      const onDisk = readFileSync(
+        new URL(`../../skills/openexperiments/${r.uri.slice(24)}`, import.meta.url),
+      );
+      assert.ok(bytes.equals(onDisk), `${r.uri} is stale: run npm run generate:content`);
+      assert.equal(bytes.length, r.size, r.uri);
+      assert.equal(`sha256:${createHash("sha256").update(bytes).digest("hex")}`, r.digest, r.uri);
+    }
+    const got = await client.request({ method: "skills/get", params: { uri: skill.uri } }, Any);
+    assert.deepEqual((got as unknown as { skill: SkillEntry }).skill, skill);
+    await assert.rejects(
+      client.request({ method: "skills/get", params: { uri: "skill://nope/SKILL.md" } }, Any),
+      /Unknown skill/,
+    );
   });
 
   it("static tools answer with zero fetches", async () => {

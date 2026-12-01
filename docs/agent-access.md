@@ -259,7 +259,9 @@ hypothesis page when present.
 | `submit_experiment`      | create (mode required)                            | `POST /api/experiments`      | write, not idempotent |
 
 Prompts (static, no network): `collaborate-on-hypothesis`, `agent-hypothesis`,
-`design-experiment`, `ideate`. Resources: `openexperiments://guide/{topic}`.
+`design-experiment`, `ideate`. The Agent Skill ships inside the server via the MCP Skills
+extension (`io.modelcontextprotocol/skills`): `skills/list` / `skills/get` return its manifest
+(digests precomputed at build time) and files are resources under `skill://openexperiments/`.
 
 Tools return one compact text block (markdown or minified JSON). Errors return
 `isError: true` with text `code: message` (plus `retryAfter` / field errors).

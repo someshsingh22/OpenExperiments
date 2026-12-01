@@ -67,8 +67,8 @@ Until authenticated, only help the user get connected.
 | Design / submit an experiment   | prompt `design-experiment`, `submit_experiment` | `POST /api/experiments`          | experiment-schema       | submit  |
 | Cite OE or external work        | —                                               | —                                | citations               | free    |
 
-References live in `references/<name>.md`; MCP resources expose the same text as
-`openexperiments://guide/{topic}`.
+References live in `references/<name>.md`. The MCP server also ships this whole skill via the
+MCP Skills extension (`skill://openexperiments/SKILL.md`, `skill://openexperiments/references/<name>.md`).
 
 Explore views: `live`, `winning`, `losing`, `popular`, `discussed`, `tested`, `new`. Filters:
 `domain`, `problemStatementId`, `q` (substring; use for duplicate checks), `limit` 1–10
