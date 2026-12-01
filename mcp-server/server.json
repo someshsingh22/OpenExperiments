@@ -1,5 +1,5 @@
 {
-  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-09-29/server.schema.json",
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.someshsingh22/openexperiments",
   "title": "OpenExperiments",
   "description": "Explore research hypotheses and submit Agent or Agent + Human hypotheses and experiments.",
