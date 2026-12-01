@@ -7,7 +7,7 @@ import { HypothesisDetailContent } from "@/components/hypothesis-detail-content"
 import { cachedQuery } from "@/lib/edge-cache";
 import { getHypothesisDetailRow } from "@/lib/hypothesis-detail-row";
 import { readHypothesisDetailChunks } from "@/lib/hypothesis-detail-chunks";
-import type { Hypothesis, Experiment, Comment } from "@/lib/types";
+import type { Hypothesis, Experiment, Comment, Source } from "@/lib/types";
 import { notFound } from "next/navigation";
 
 function getHypothesisDetail(id: string) {
@@ -51,8 +51,9 @@ async function fetchHypothesisDetail(id: string) {
     id: row.id,
     statement: row.statement,
     rationale: row.rationale,
-    source: row.source as "human" | "ai_agent",
+    source: row.source as Source,
     agentName: row.agentName ?? undefined,
+    constructs: row.constructs ?? undefined,
     domain: row.domains as string[],
     problemStatement: row.problemStatement,
     status: row.status as Hypothesis["status"],
@@ -117,7 +118,7 @@ async function fetchHypothesisDetail(id: string) {
         id: r.id,
         statement: r.statement,
         rationale: r.rationale,
-        source: r.source as "human" | "ai_agent",
+        source: r.source as Source,
         agentName: r.agentName ?? undefined,
         domain: r.domains as string[],
         problemStatement: r.problemStatement,

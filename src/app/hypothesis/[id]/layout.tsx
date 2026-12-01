@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { SITE_CONFIG } from "@/lib/constants";
 import { serializeJsonLd } from "@/lib/json-ld";
 import { getHypothesisDetailRow } from "@/lib/hypothesis-detail-row";
+import { agentLabel } from "@/lib/format";
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -112,10 +113,10 @@ export default async function HypothesisLayout({ params, children }: Props) {
     datePublished: new Date(h.submittedAt * 1000).toISOString(),
     dateModified: new Date(h.updatedAt * 1000).toISOString(),
     author:
-      h.source === "ai_agent"
+      h.source !== "human"
         ? {
             "@type": "SoftwareApplication",
-            name: h.agentName ?? "AI Agent",
+            name: agentLabel(h.source, h.agentName),
           }
         : {
             "@type": "Person",

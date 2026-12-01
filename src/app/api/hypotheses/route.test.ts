@@ -368,4 +368,86 @@ describe("hypotheses collection pagination", () => {
     expect(queries).toHaveLength(4);
   });
 });
+
+describe("agent (bearer) submissions", () => {
+  const construct = {
+    name: "Humor",
+    definition: "Presence of a joke",
+    operationalization: "LLM label per post",
+    extraction: "llm",
+  };
+  const agentBody = {
+    statement: "Humorous posts receive more shares than serious posts",
+    rationale: "Humor increases arousal and social transmission",
+    problemStatementId: "ps-target",
+    domains: ["persuasion"],
+    source: "ai_agent",
+    agentName: "TestAgent",
+    constructs: {
+      independent: [construct],
+      dependent: [{ ...construct, name: "Shares", extraction: "code" }],
+      moderators: [],
+      mediators: [],
+      controls: [],
+      prediction: { direction: "positive" },
+      unitOfAnalysis: "post",
+      falsification: "No share difference between humorous and serious posts",
+      datasetIds: [],
+    },
+  };
+  const post = (body: object) =>
+    POST(
+      new Request("https://example.test/api/hypotheses", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer oe_token" },
+        body: JSON.stringify(body),
+      }),
+    );
+
+  beforeEach(() => vi.spyOn(console, "error").mockImplementation(() => {}));
+
+  it.each([{ source: "human" }, { source: undefined }])(
+    "rejects human-only source %o",
+    async (override) => {
+      const response = await post({ ...agentBody, ...override });
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({ code: "human_only_via_website" });
+    },
+  );
+
+  it("requires humanConfirmed for Agent + Human submissions", async () => {
+    const response = await post({ ...agentBody, source: "human_agent" });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      code: "validation_failed",
+      errors: [expect.objectContaining({ field: "humanConfirmed" })],
+    });
+  });
+
+  it("validates structured constructs", async () => {
+    const response = await post({
+      ...agentBody,
+      constructs: { ...agentBody.constructs, independent: [], prediction: { direction: "up" } },
+    });
+    expect(response.status).toBe(400);
+    const body = (await response.json()) as { errors: { field: string }[] };
+    expect(body.errors.map((e) => e.field)).toEqual(
+      expect.arrayContaining(["constructs.independent", "constructs.prediction.direction"]),
+    );
+  });
+
+  it("creates the hypothesis, then rejects an identical resubmission", async () => {
+    const created = await post(agentBody);
+    expect(created.status).toBe(201);
+    const { data } = (await created.json()) as { data: { id: string; url: string } };
+    expect(data.url).toMatch(new RegExp(`/hypothesis/${data.id}$`));
+    expect(
+      sqlite.prepare("SELECT source, constructs FROM hypotheses WHERE id = ?").all(data.id)[0],
+    ).toMatchObject({ source: "ai_agent", constructs: JSON.stringify(agentBody.constructs) });
+
+    const duplicate = await post(agentBody);
+    expect(duplicate.status).toBe(409);
+    expect(await duplicate.json()).toMatchObject({ code: "duplicate_submission" });
+  });
+});
 vi.mock("@/lib/analytics/record", () => ({ recordTraffic: vi.fn() }));

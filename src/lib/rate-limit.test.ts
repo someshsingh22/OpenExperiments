@@ -7,7 +7,7 @@ const state = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock("@/db", () => ({ getDB: () => state.db }));
 vi.unmock("@/lib/rate-limit");
 
-import { enforceRateLimit } from "./rate-limit";
+import { enforceRateLimit, enforceUserRateLimit } from "./rate-limit";
 
 const policy = { bucket: "test", limit: 2, windowSeconds: 60 };
 const request = (ip: string) =>
@@ -55,6 +55,28 @@ describe("enforceRateLimit", () => {
   it("fails open when the counter store is unavailable", async () => {
     state.db = null;
     vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(await enforceRateLimit(request("1.1.1.1"), policy, 1_000_040)).toBeNull();
+    expect(await enforceRateLimit(request("3.3.3.3"), policy, 1_000_040)).toBeNull();
+  });
+});
+
+describe("enforceUserRateLimit", () => {
+  it("exposes quota headers, then a coded 429 without touching D1 again", async () => {
+    const now = 2_000_010;
+    const ok = await enforceUserRateLimit("u1", policy, now);
+    expect(ok.response).toBeNull();
+    expect(ok.headers).toMatchObject({ "X-RateLimit-Limit": "2", "X-RateLimit-Remaining": "1" });
+    await enforceUserRateLimit("u1", policy, now);
+    const blocked = (await enforceUserRateLimit("u1", policy, now)).response;
+    expect(blocked?.status).toBe(429);
+    expect(await blocked?.json()).toEqual({
+      error: "Rate limit reached",
+      code: "rate_limited",
+      bucket: "test",
+      limit: 2,
+      windowSeconds: 60,
+      retryAfter: 30,
+    });
+    state.db = null;
+    expect((await enforceUserRateLimit("u1", policy, now)).response?.status).toBe(429);
   });
 });

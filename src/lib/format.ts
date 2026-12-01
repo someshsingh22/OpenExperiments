@@ -26,3 +26,8 @@ export function formatPValueInline(p: number | null | undefined): string {
   if (!formatted) return "";
   return formatted.startsWith("<") ? `p ${formatted}` : `p = ${formatted}`;
 }
+
+/** Display label for an agent-sourced hypothesis ("Agent + Human" for collaborations). */
+export function agentLabel(source: string | null | undefined, agentName?: string | null): string {
+  return source === "human_agent" ? `${agentName || "Agent"} + Human` : agentName || "AI Agent";
+}

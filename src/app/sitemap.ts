@@ -44,6 +44,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.5,
     },
     {
+      url: `${SITE_CONFIG.url}/settings/mcp`,
+      changeFrequency: "monthly",
+      priority: 0.5,
+    },
+    {
       url: `${SITE_CONFIG.url}/terms`,
       changeFrequency: "yearly",
       priority: 0.2,

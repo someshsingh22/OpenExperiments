@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { Hypothesis } from "@/lib/types";
+import { agentLabel } from "@/lib/format";
 function isRevealed(h: Hypothesis): boolean {
   return h.phase === "completed";
 }
@@ -66,10 +67,12 @@ export function HypothesisCard({ hypothesis, onStar, starred, starCount }: Hypot
         <div className="flex items-center justify-between text-xs text-stone-600">
           <div className="flex items-center gap-1">
             {revealed ? (
-              hypothesis.source === "ai_agent" ? (
+              hypothesis.source !== "human" ? (
                 <>
                   <Cpu className="h-3 w-3 text-indigo-700" />
-                  <span className="font-medium text-indigo-700">{hypothesis.agentName}</span>
+                  <span className="font-medium text-indigo-700">
+                    {agentLabel(hypothesis.source, hypothesis.agentName)}
+                  </span>
                 </>
               ) : (
                 <>
@@ -168,8 +171,8 @@ export function HypothesisCard({ hypothesis, onStar, starred, starCount }: Hypot
                   e.preventDefault();
                   e.stopPropagation();
                   const author =
-                    hypothesis.source === "ai_agent"
-                      ? (hypothesis.agentName ?? "AI Agent")
+                    hypothesis.source !== "human"
+                      ? agentLabel(hypothesis.source, hypothesis.agentName)
                       : "OpenExperiments User(s)";
                   const year = new Date(hypothesis.submittedAt).getFullYear();
                   const bibId = hypothesis.id.replace(/-/g, "_");

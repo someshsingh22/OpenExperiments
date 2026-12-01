@@ -6,8 +6,11 @@ import { eq, and, sql } from "drizzle-orm";
 import { updateWinRatesForMatchup } from "@/lib/arena-stats";
 import { invalidateCached } from "@/lib/edge-cache";
 import { enforceRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
+import { rejectBearer } from "@/lib/agent";
 
 export async function POST(request: Request) {
+  const denied = rejectBearer(request);
+  if (denied) return denied;
   const limited = await enforceRateLimit(request, RATE_LIMITS.vote);
   if (limited) return limited;
   const mediaType = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();

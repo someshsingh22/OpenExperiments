@@ -1,0 +1,32 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-09-29/server.schema.json",
+  "name": "io.github.someshsingh22/openexperiments",
+  "title": "OpenExperiments",
+  "description": "Explore research hypotheses and submit Agent or Agent + Human hypotheses and experiments.",
+  "repository": {
+    "url": "https://github.com/someshsingh22/OpenExperiments",
+    "source": "github",
+    "subfolder": "mcp-server"
+  },
+  "websiteUrl": "https://openexperiments.pages.dev",
+  "version": "2.0.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@openexperiments/mcp-server",
+      "version": "2.0.0",
+      "transport": { "type": "stdio" },
+      "environmentVariables": [
+        {
+          "name": "OPENEXPERIMENTS_TOKEN",
+          "description": "Personal access token from https://openexperiments.pages.dev/settings/mcp",
+          "isRequired": true,
+          "isSecret": true
+        }
+      ]
+    }
+  ],
+  "remotes": [
+    { "type": "streamable-http", "url": "https://openexperiments-mcp.singhksomesh.workers.dev/mcp" }
+  ]
+}

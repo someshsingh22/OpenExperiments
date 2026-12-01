@@ -27,6 +27,7 @@ const eslintConfig = [
       "build/**",
       "next-env.d.ts",
       "mcp-server/**",
+      "mcp-worker/**",
     ],
   },
 ];

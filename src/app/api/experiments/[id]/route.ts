@@ -7,6 +7,7 @@ import { and, asc, eq, exists, sql, type SQL } from "drizzle-orm";
 import { getSession } from "@/lib/auth";
 import { invalidateExperimentCaches } from "@/lib/edge-cache";
 import { enforceRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
+import { rejectBearer } from "@/lib/agent";
 
 function literalSelection<T extends Record<string, unknown>>(values: T) {
   return Object.fromEntries(
@@ -263,6 +264,8 @@ async function getExperiment(request: Request, { params }: { params: Promise<{ i
 }
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const denied = rejectBearer(request);
+  if (denied) return denied;
   const limited = await enforceRateLimit(request, RATE_LIMITS.write);
   if (limited) return limited;
   const { id } = await params;

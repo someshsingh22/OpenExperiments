@@ -5,6 +5,7 @@ import { stars } from "@/db/schema";
 import { eq, and, sql } from "drizzle-orm";
 import { getSession, requireSession } from "@/lib/auth";
 import { enforceRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
+import { rejectBearer } from "@/lib/agent";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getSession(request);
@@ -31,6 +32,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const denied = rejectBearer(request);
+  if (denied) return denied;
   const limited = await enforceRateLimit(request, RATE_LIMITS.write);
   if (limited) return limited;
   const user = await getSession(request);

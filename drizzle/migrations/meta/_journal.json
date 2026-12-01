@@ -71,6 +71,13 @@
       "when": 1795562035185,
       "tag": "0009_rate_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1796084203825,
+      "tag": "0010_old_tenebrous",
+      "breakpoints": true
     }
   ]
 }

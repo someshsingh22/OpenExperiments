@@ -4,6 +4,7 @@ import { getDB } from "@/db";
 import { users, hypotheses, comments, stars, experiments, arenaVotes } from "@/db/schema";
 import { and, eq, ne, desc } from "drizzle-orm";
 import { enforceRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
+import { rejectBearer } from "@/lib/agent";
 
 const hypothesisFields = {
   id: hypotheses.id,
@@ -133,6 +134,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 }
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const denied = rejectBearer(request);
+  if (denied) return denied;
   const limited = await enforceRateLimit(request, RATE_LIMITS.write);
   if (limited) return limited;
   const { getSession, requireSession } = await import("@/lib/auth");

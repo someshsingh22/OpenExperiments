@@ -1,12 +1,13 @@
 export const runtime = "edge";
 
 import { getSession } from "@/lib/auth";
+import { authRequired, isBearer } from "@/lib/agent";
 
 export async function GET(request: Request) {
-  const user = await getSession(request);
+  const user = await getSession(request, { allowBearer: true });
 
   if (!user) {
-    return Response.json({ user: null });
+    return isBearer(request) ? authRequired() : Response.json({ user: null });
   }
 
   return Response.json({

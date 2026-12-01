@@ -2,7 +2,43 @@ import type { OsfCharacterization } from "@/lib/osf";
 
 export type HypothesisStatus = "proposed" | "arena_ranked" | "data_tested" | "field_validated";
 export type Phase = "live" | "completed";
-export type Source = "human" | "ai_agent";
+export type Source = "human" | "ai_agent" | "human_agent";
+
+export const CONSTRUCT_EXTRACTIONS = [
+  "code",
+  "llm",
+  "vlm",
+  "existing_column",
+  "human_annotation",
+  "new_data",
+] as const;
+export const PREDICTION_DIRECTIONS = [
+  "positive",
+  "negative",
+  "difference",
+  "nonmonotonic",
+  "interaction",
+  "null_effect",
+] as const;
+
+export interface Construct {
+  name: string;
+  definition: string;
+  operationalization: string;
+  extraction: (typeof CONSTRUCT_EXTRACTIONS)[number];
+}
+
+export interface HypothesisConstructs {
+  independent: Construct[];
+  dependent: Construct[];
+  moderators: Construct[];
+  mediators: Construct[];
+  controls: Construct[];
+  prediction: { direction: (typeof PREDICTION_DIRECTIONS)[number]; expectedEffect?: string };
+  unitOfAnalysis: string;
+  falsification: string;
+  datasetIds: string[];
+}
 export type Domain = string;
 
 export interface Hypothesis {
@@ -27,6 +63,7 @@ export interface Hypothesis {
   experimentCount?: number;
   citationDois: string[];
   relatedHypothesisIds: string[];
+  constructs?: HypothesisConstructs;
 }
 
 export interface ArenaMatchup {
@@ -114,4 +151,24 @@ export interface Comment {
   doi?: string;
   createdAt: string;
   parentId?: string;
+}
+
+export type McpTokenSource = "oauth" | "personal";
+
+export interface McpTokenSummary {
+  id: string;
+  label: string | null;
+  source: McpTokenSource;
+  createdAt: string | null;
+  lastUsedAt: string | null;
+  expiresAt: string | null;
+}
+
+export interface CreatedMcpToken {
+  token: string;
+  id: string;
+  label: string | null;
+  source: "personal";
+  createdAt: string | null;
+  expiresAt: string | null;
 }

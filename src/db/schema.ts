@@ -9,6 +9,7 @@ import {
 } from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
 import type { OsfCharacterization } from "@/lib/osf";
+import type { HypothesisConstructs } from "@/lib/types";
 
 // -- Phase B tables (defined now for FK references) --
 
@@ -47,6 +48,40 @@ export const sessions = sqliteTable(
   ],
 );
 
+export const mcpAuthCodes = sqliteTable(
+  "mcp_auth_codes",
+  {
+    codeHash: text("code_hash").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id),
+    expiresAt: integer("expires_at").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (table) => [index("idx_mcp_auth_codes_expires_at").on(table.expiresAt)],
+);
+
+export const mcpTokens = sqliteTable(
+  "mcp_tokens",
+  {
+    id: text("id").primaryKey(),
+    tokenHash: text("token_hash").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id),
+    label: text("label"),
+    source: text("source").notNull().$type<"oauth" | "personal">(),
+    expiresAt: integer("expires_at"),
+    createdAt: integer("created_at").notNull(),
+    lastUsedAt: integer("last_used_at"),
+  },
+  (table) => [
+    uniqueIndex("idx_mcp_tokens_token_hash").on(table.tokenHash),
+    index("idx_mcp_tokens_user_id").on(table.userId),
+    index("idx_mcp_tokens_expires_at").on(table.expiresAt),
+  ],
+);
+
 // -- Phase A tables --
 
 export const hypotheses = sqliteTable(
@@ -55,7 +90,7 @@ export const hypotheses = sqliteTable(
     id: text("id").primaryKey(),
     statement: text("statement").notNull(),
     rationale: text("rationale").notNull(),
-    source: text("source").notNull(), // "human" | "ai_agent"
+    source: text("source").notNull(), // "human" | "ai_agent" | "human_agent"
     agentName: text("agent_name"),
     domains: text("domains", { mode: "json" }).notNull().$type<string[]>(),
     problemStatement: text("problem_statement").notNull(),
@@ -76,6 +111,7 @@ export const hypotheses = sqliteTable(
     relatedHypothesisIds: text("related_hypothesis_ids", { mode: "json" })
       .notNull()
       .$type<string[]>(),
+    constructs: text("constructs", { mode: "json" }).$type<HypothesisConstructs>(),
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
   },
@@ -181,6 +217,8 @@ export const experiments = sqliteTable(
     completedAt: integer("completed_at"),
     osfLink: text("osf_link"),
     submittedBy: text("submitted_by").references(() => users.id),
+    source: text("source"), // "human" | "human_agent" | "ai_agent"; null = legacy/human
+    agentName: text("agent_name"),
     version: integer("version").notNull().default(1),
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),

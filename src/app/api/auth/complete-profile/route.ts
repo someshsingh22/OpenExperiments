@@ -5,8 +5,11 @@ import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { getSession, requireSession } from "@/lib/auth";
 import { enforceRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
+import { rejectBearer } from "@/lib/agent";
 
 export async function POST(request: Request) {
+  const denied = rejectBearer(request);
+  if (denied) return denied;
   const limited = await enforceRateLimit(request, RATE_LIMITS.write);
   if (limited) return limited;
   const user = await getSession(request);

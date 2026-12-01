@@ -6,6 +6,7 @@ import { hypotheses, experiments, experimentResults, comments } from "@/db/schem
 import { eq, inArray } from "drizzle-orm";
 import { readHypothesisDetailChunks } from "@/lib/hypothesis-detail-chunks";
 import { enforceRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
+import { rejectBearer } from "@/lib/agent";
 
 export const GET = withTraffic(getHypothesis);
 
@@ -115,6 +116,8 @@ async function getHypothesis(request: Request, { params }: { params: Promise<{ i
 }
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const denied = rejectBearer(request);
+  if (denied) return denied;
   const limited = await enforceRateLimit(request, RATE_LIMITS.write);
   if (limited) return limited;
   const { id } = await params;

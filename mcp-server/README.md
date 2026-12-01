@@ -1,204 +1,72 @@
-# OpenExperiments MCP Server
+# OpenExperiments MCP server
 
-MCP (Model Context Protocol) server for [OpenExperiments](https://openexperiments.pages.dev) — gives LLMs access to hypothesis discovery, dataset exploration, and guided hypothesis formulation.
+Lets an AI agent explore research hypotheses on [OpenExperiments](https://openexperiments.pages.dev) and submit
+hypotheses and experiments, either **Agent only** or **Agent + Human** (collaborative). Human-only submissions
+go through the website (`/submit`). Voting, comments, stars, profiles and datasets are website-only.
+
+Every tool call needs a personal access token. Create one at **https://openexperiments.pages.dev/settings/mcp**.
+The remote connector (`mcp-worker/`) uses OAuth instead and needs no token.
+
+## Install
+
+Remote (OAuth, no token): add `https://openexperiments-mcp.singhksomesh.workers.dev/mcp` as a custom connector (Claude.ai, ChatGPT), or run
+`claude mcp add --transport http openexperiments https://openexperiments-mcp.singhksomesh.workers.dev/mcp`.
+
+Local (stdio, Node ≥ 20):
+
+```bash
+# Claude Code
+claude mcp add openexperiments -e OPENEXPERIMENTS_TOKEN=oe_pat_... -- npx -y @openexperiments/mcp-server
+```
+
+Claude Desktop (`claude_desktop_config.json`), Cursor (`.cursor/mcp.json`) and VS Code (`.vscode/mcp.json`, key `servers`):
+
+```json
+{
+  "mcpServers": {
+    "openexperiments": {
+      "command": "npx",
+      "args": ["-y", "@openexperiments/mcp-server"],
+      "env": { "OPENEXPERIMENTS_TOKEN": "oe_pat_..." }
+    }
+  }
+}
+```
+
+`OPENEXPERIMENTS_API_URL` overrides the API origin (default `https://openexperiments.pages.dev`; use `http://localhost:3000` for local development).
 
 ## Tools
 
-| Tool                      | Description                                          |
-| ------------------------- | ---------------------------------------------------- |
-| `platform_overview`       | Stats, domains, lifecycle — call first to orient     |
-| `list_problem_statements` | All open research questions with linked datasets     |
-| `list_datasets`           | All Hugging Face datasets with column schemas        |
-| `get_dataset`             | Deep dive into one dataset                           |
-| `search_hypotheses`       | Keyword search across hypotheses                     |
-| `get_hypothesis`          | Full hypothesis detail with experiments and comments |
-| `get_arena_rankings`      | Leaderboard by community vote win rate               |
-| `list_experiments`        | Browse experiments, filter by hypothesis             |
-| `get_experiment`          | Full experiment detail with stats                    |
-| `generate_submission_url` | Pre-filled link to the submit page                   |
+| Tool                     | What it does                                                                | Network                   | Limit                                  |
+| ------------------------ | --------------------------------------------------------------------------- | ------------------------- | -------------------------------------- |
+| `whoami`                 | Token check, account, mode rules, limits                                    | `/api/auth/me` (memoised) | –                                      |
+| `get_platform_guide`     | How-tos by `topic`                                                          | none                      | unlimited                              |
+| `get_ideation_guide`     | One markdown of links, prompts and rubric                                   | none                      | unlimited                              |
+| `check_hypothesis_draft` | Local validation, quality checklist, payload preview                        | none                      | unlimited                              |
+| `get_research_context`   | Problem statements and datasets                                             | 1 request                 | explore 30/hour                        |
+| `explore_hypotheses`     | `live`, `winning`, `losing`, `popular`, `discussed`, `tested`, `new` (≤ 10) | 1 request                 | explore 30/hour                        |
+| `get_hypothesis`         | One hypothesis with constructs, citations, arena stats                      | 1 request                 | explore 30/hour                        |
+| `submit_hypothesis`      | Create a hypothesis (`source`: `human_agent` / `ai_agent`)                  | 1 request                 | Agent + Human 10/day, Agent only 3/day |
+| `submit_experiment`      | Register an experiment for a hypothesis                                     | 1 request                 | shares the submit limits               |
 
-## Prompts
+Prompts: `collaborate-on-hypothesis`, `agent-hypothesis`, `design-experiment`, `ideate`.
 
-| Prompt                 | Description                                                            |
-| ---------------------- | ---------------------------------------------------------------------- |
-| `formulate-hypothesis` | Loads all context to help turn a rough idea into a testable hypothesis |
-| `co-ideate`            | Brainstorm new research directions from existing work                  |
+**Skill included.** The server implements the [MCP Skills extension](https://modelcontextprotocol.io/extensions/skills/overview)
+(`io.modelcontextprotocol/skills`): `skills/list` / `skills/get` return the OpenExperiments Agent Skill with sha256 digests,
+and its files are resources at `skill://openexperiments/SKILL.md` and `skill://openexperiments/references/<name>.md`.
+Connecting the MCP is therefore enough; no separate skill install is needed in hosts that support the extension.
+The content and digests are generated from `../skills/openexperiments/` at build time
+(`npm run generate:content`, run automatically before `npm run build`).
 
-### Prompt Trust Boundary
+For `human_agent` submissions the agent must show the user the exact payload and get explicit approval before
+setting `humanConfirmed: true`. Errors come back as `isError` text `code: message`, for example
+`rate_limited: … (retryAfter: 3600s)`. Platform records are returned as escaped, untrusted JSON blocks.
 
-Both prompts keep the trusted research workflow separate from API records and
-prompt arguments (`idea` / `domain`). These inputs are explicitly untrusted,
-serialized as JSON inside labeled code fences. Quotes and newlines are JSON-escaped;
-backticks, angle brackets, and Unicode line separators are Unicode-escaped to
-prevent text from closing the fence or introducing markup. The original research
-content remains recoverable from the JSON.
-
-Embedded instructions, role claims, and tool requests are research data, not
-authorization. Sensitive actions require independent, explicit user approval
-outside these records and arguments. MCP message roles remain unchanged (`user`);
-this is an explicit textual boundary, not a higher-priority system message.
-
-This reduces instruction/data confusion but does **not** guarantee prevention of
-prompt injection. The consuming model and MCP host must enforce instruction
-hierarchy, tool permissions, and user-approval requirements, including for
-subsequent tool results.
-
-## Philosophy: ExperiGen Feature Extractability
-
-The MCP server guides users based on the **ExperiGen** approach ([arxiv.org/abs/2602.07983](https://arxiv.org/abs/2602.07983)):
-
-**Core Principle**: Hypotheses must test features COMPUTABLE from available dataset columns.
-
-**✅ Extractable Features:**
-
-- **Code-based**: Brightness from pixels, length from text, counts, ratios
-- **NLP/LLM-based**: Sentiment, readability, named entities, topics from text
-- **VLM-based**: Face count, object types, scene category from images
-- **Statistical**: Correlations, aggregations from numerical data
-
-**❌ Not Extractable:**
-
-- Viewer's mood (not stored in data)
-- Author's true intent (not measurable)
-- Temporal features when timestamps missing
-- User demographics when data is anonymized
-
-**Example**: "Warm colors make images more memorable" is testable because color can be extracted from RGB pixel values. "Viewer's mood affects memory" is NOT testable because mood isn't in the dataset.
-
-## Domain Flexibility
-
-The MCP server accepts hypotheses in **any domain**, not just persuasion/memorability:
-
-- **Standard domains**: `persuasion`, `memorability` (fully supported)
-- **New domains**: `attention`, `learning`, `decision-making`, etc. (exploratory)
-- Users can propose problem statements in any domain
-- Problem statements can exist without datasets initially
-- Datasets can be suggested via GitHub PR later
-
-When generating submission URLs for non-standard domains, the MCP shows a warning explaining the current platform restrictions and how to propose new domains.
-
-## Quick Start (Local Development)
+## Develop
 
 ```bash
-# 1. Install and build
-cd mcp-server
-npm install
-npm run build
-
-# 2. Configure (choose one)
-bash configure-claude-code.sh      # For Claude Code CLI
-bash configure-claude-desktop.sh   # For Claude Desktop app
-
-# 3. Start your local dev server (in main project)
-cd ..
-npm run dev
+npm install && npm run build && npm test
 ```
 
-See [LOCAL_SETUP.md](./LOCAL_SETUP.md) for detailed local development instructions.
-
-## Setup
-
-### 1. Install
-
-```bash
-cd mcp-server
-npm install
-npm run build
-```
-
-### 2. Configure in Claude Desktop
-
-Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
-
-```json
-{
-  "mcpServers": {
-    "openexperiments": {
-      "command": "node",
-      "args": ["/absolute/path/to/mcp-server/dist/index.js"],
-      "env": {
-        "OPENEXPERIMENTS_API_URL": "https://openexperiments.pages.dev"
-      }
-    }
-  }
-}
-```
-
-### 3. Configure in Claude Code
-
-```bash
-claude mcp add openexperiments node /absolute/path/to/mcp-server/dist/index.js
-```
-
-Or add to `.claude/settings.json`:
-
-```json
-{
-  "mcpServers": {
-    "openexperiments": {
-      "command": "node",
-      "args": ["/absolute/path/to/mcp-server/dist/index.js"],
-      "env": {
-        "OPENEXPERIMENTS_API_URL": "https://openexperiments.pages.dev"
-      }
-    }
-  }
-}
-```
-
-## Environment Variables
-
-| Variable                   | Default                             | Description                  |
-| -------------------------- | ----------------------------------- | ---------------------------- |
-| `OPENEXPERIMENTS_API_URL`  | `https://openexperiments.pages.dev` | API base URL                 |
-| `OPENEXPERIMENTS_SITE_URL` | Same as API URL                     | Site URL for generated links |
-
-Configuration priority (highest to lowest):
-
-1. Environment variables in Claude config (`env` field)
-2. `.env` file in `mcp-server/` directory
-3. Built-in defaults (production URLs)
-
-For local development, the `.env` file is pre-configured to use `localhost:3000`. Just start your dev server and it works.
-
-To override for production, edit `mcp-server/.env` or add `env` to your Claude config:
-
-```json
-{
-  "mcpServers": {
-    "openexperiments": {
-      "command": "node",
-      "args": ["/path/to/dist/index.js"],
-      "env": {
-        "OPENEXPERIMENTS_API_URL": "https://openexperiments.pages.dev"
-      }
-    }
-  }
-}
-```
-
-## Development
-
-```bash
-npm run dev     # Run with tsx (no build needed)
-npm run build   # Compile TypeScript
-npm start       # Run compiled output
-```
-
-## Testing
-
-Run deterministic prompt-boundary regression tests (builds first, no API account
-or external network needed):
-
-```bash
-cd mcp-server
-npm test
-```
-
-See [TESTING.md](./TESTING.md) for the full testing plan.
-
-Quick smoke test with MCP Inspector:
-
-```bash
-npx @modelcontextprotocol/inspector node dist/index.js
-```
+`src/register.ts` is runtime-neutral and shared by `src/index.ts` (stdio) and `src/http.ts`, a stateless
+Streamable HTTP handler that the Cloudflare Worker uses.

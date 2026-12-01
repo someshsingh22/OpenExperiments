@@ -36,7 +36,7 @@ describe("sitemap", () => {
     vi.setSystemTime(new Date("2026-02-01T00:00:00Z"));
     const second = await sitemap();
     expect(second).toEqual(first);
-    expect(first.slice(0, 9).map((page) => page.url)).toEqual(
+    expect(first.slice(0, 10).map((page) => page.url)).toEqual(
       [
         "",
         "/explore",
@@ -45,12 +45,13 @@ describe("sitemap", () => {
         "/data",
         "/about",
         "/contribute",
+        "/settings/mcp",
         "/terms",
         "/cookies",
       ].map((path) => `${SITE_CONFIG.url}${path}`),
     );
-    for (const page of first.slice(0, 9)) expect(page).not.toHaveProperty("lastModified");
-    expect(first[9]).toEqual({
+    for (const page of first.slice(0, 10)) expect(page).not.toHaveProperty("lastModified");
+    expect(first[10]).toEqual({
       url: `${SITE_CONFIG.url}/hypothesis/h-1`,
       lastModified: new Date(1700000000 * 1000),
       changeFrequency: "weekly",
@@ -67,7 +68,7 @@ describe("sitemap", () => {
   it("returns static pages and a redacted log when the query fails", async () => {
     mocks.from.mockRejectedValueOnce(new Error("private database details"));
     const pages = await sitemap();
-    expect(pages).toHaveLength(9);
+    expect(pages).toHaveLength(10);
     expect(pages.every((page) => !("lastModified" in page))).toBe(true);
     expect(console.error).toHaveBeenCalledExactlyOnceWith(
       "[sitemap] Failed to load hypotheses; returning static pages only.",
@@ -77,7 +78,7 @@ describe("sitemap", () => {
   it("reuses cached rows without constructing a database query", async () => {
     mocks.cachedQuery.mockResolvedValueOnce([{ id: "cached-h", updatedAt: 1700000000 }]);
     const pages = await sitemap();
-    expect(pages[9].url).toBe(`${SITE_CONFIG.url}/hypothesis/cached-h`);
+    expect(pages[10].url).toBe(`${SITE_CONFIG.url}/hypothesis/cached-h`);
     expect(mocks.getDB).not.toHaveBeenCalled();
     expect(mocks.select).not.toHaveBeenCalled();
   });
