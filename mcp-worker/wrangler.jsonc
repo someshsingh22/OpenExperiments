@@ -8,6 +8,6 @@
   },
   "kv_namespaces": [
     // Create with: npx wrangler kv namespace create OAUTH_KV
-    { "binding": "OAUTH_KV", "id": "placeholder-fill-after-create" }
+    { "binding": "OAUTH_KV", "id": "b1f3e07ee80c4aa9a1d94e1fe7b80bcf" }
   ]
 }

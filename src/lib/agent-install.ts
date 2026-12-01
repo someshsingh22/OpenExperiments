@@ -1,5 +1,5 @@
 export const MCP_NAME = "openexperiments";
-export const MCP_URL = `${(process.env.NEXT_PUBLIC_MCP_WORKER_URL || "https://mcp.openexperiments.ai").replace(/\/+$/, "")}/mcp`;
+export const MCP_URL = `${(process.env.NEXT_PUBLIC_MCP_WORKER_URL || "https://openexperiments-mcp.singhksomesh.workers.dev").replace(/\/+$/, "")}/mcp`;
 export const SKILL_URL =
   "https://github.com/someshsingh22/OpenExperiments/tree/main/skills/openexperiments";
 

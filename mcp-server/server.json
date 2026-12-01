@@ -26,5 +26,7 @@
       ]
     }
   ],
-  "remotes": [{ "type": "streamable-http", "url": "https://mcp.openexperiments.ai/mcp" }]
+  "remotes": [
+    { "type": "streamable-http", "url": "https://openexperiments-mcp.singhksomesh.workers.dev/mcp" }
+  ]
 }

@@ -9,8 +9,8 @@ The remote connector (`mcp-worker/`) uses OAuth instead and needs no token.
 
 ## Install
 
-Remote (OAuth, no token): add `https://mcp.openexperiments.ai/mcp` as a custom connector (Claude.ai, ChatGPT), or run
-`claude mcp add --transport http openexperiments https://mcp.openexperiments.ai/mcp`.
+Remote (OAuth, no token): add `https://openexperiments-mcp.singhksomesh.workers.dev/mcp` as a custom connector (Claude.ai, ChatGPT), or run
+`claude mcp add --transport http openexperiments https://openexperiments-mcp.singhksomesh.workers.dev/mcp`.
 
 Local (stdio, Node ≥ 20):
 
