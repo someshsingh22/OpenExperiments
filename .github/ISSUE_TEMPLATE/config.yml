@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/someshsingh22/OpenExperiments/security/advisories/new
+    about: Report vulnerabilities privately. Don't open a public issue.
+  - name: Submit a hypothesis or experiment
+    url: https://openexperiments.pages.dev
+    about: Hypotheses and experiments are submitted on the website or through the MCP server, not as issues.
