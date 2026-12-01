@@ -95,7 +95,7 @@ Problem statements and datasets needed to write a grounded hypothesis.
         "domain": "persuasion",
         "hypothesisCount": 12,
         "datasetIds": ["ds-1"],
-        "url": "https://openexperiments.ai/…"
+        "url": "https://openexperiments.pages.dev/…"
       }
     ],
     "datasets": [

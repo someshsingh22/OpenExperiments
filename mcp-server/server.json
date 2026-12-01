@@ -8,7 +8,7 @@
     "source": "github",
     "subfolder": "mcp-server"
   },
-  "websiteUrl": "https://openexperiments.ai",
+  "websiteUrl": "https://openexperiments.pages.dev",
   "version": "2.0.0",
   "packages": [
     {
@@ -19,7 +19,7 @@
       "environmentVariables": [
         {
           "name": "OPENEXPERIMENTS_TOKEN",
-          "description": "Personal access token from https://openexperiments.ai/settings/mcp",
+          "description": "Personal access token from https://openexperiments.pages.dev/settings/mcp",
           "isRequired": true,
           "isSecret": true
         }

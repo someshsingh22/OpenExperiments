@@ -6,23 +6,23 @@ verify, leave it out or say "unverified" in conversation (never in a payload).
 
 ## Where citations go in a hypothesis payload
 
-| What                       | Field                                                                                                            | In-text (inside `rationale`)                      |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| OpenExperiments hypothesis | `relatedHypothesisIds: ["<id>"]` (≤ 10, must exist)                                                              | `[OE:<id>]`                                       |
-| OpenExperiments experiment | `citationDois: ["https://openexperiments.ai/experiments/<id>"]` + parent hypothesis id in `relatedHypothesisIds` | `[OE-exp:<id>]`                                   |
-| Paper with DOI             | `citationDois: ["10.xxxx/…"]` (bare DOI, no `https://doi.org/`)                                                  | `(Tan et al., 2016; doi:10.1145/2872427.2883081)` |
-| arXiv preprint             | `citationDois: ["https://arxiv.org/abs/<id>"]`                                                                   | `(Gao et al., 2019; arXiv:1903.11367)`            |
-| Other stable source        | `citationDois: ["https://…"]`                                                                                    | `(Org, year; <short title>)`                      |
-| Dataset                    | `constructs.datasetIds` + optionally the dataset page URL in `citationDois`                                      | `(OpenExperiments ds-1)`                          |
+| What                       | Field                                                                                                                   | In-text (inside `rationale`)                      |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| OpenExperiments hypothesis | `relatedHypothesisIds: ["<id>"]` (≤ 10, must exist)                                                                     | `[OE:<id>]`                                       |
+| OpenExperiments experiment | `citationDois: ["https://openexperiments.pages.dev/experiments/<id>"]` + parent hypothesis id in `relatedHypothesisIds` | `[OE-exp:<id>]`                                   |
+| Paper with DOI             | `citationDois: ["10.xxxx/…"]` (bare DOI, no `https://doi.org/`)                                                         | `(Tan et al., 2016; doi:10.1145/2872427.2883081)` |
+| arXiv preprint             | `citationDois: ["https://arxiv.org/abs/<id>"]`                                                                          | `(Gao et al., 2019; arXiv:1903.11367)`            |
+| Other stable source        | `citationDois: ["https://…"]`                                                                                           | `(Org, year; <short title>)`                      |
+| Dataset                    | `constructs.datasetIds` + optionally the dataset page URL in `citationDois`                                             | `(OpenExperiments ds-1)`                          |
 
 `citationDois` holds ≤ 20 entries. Prefer DOI > arXiv abs URL > stable https URL (publisher
 page, OSF, Hugging Face dataset at a revision). No search-result, PDF-viewer or shortened links.
 
 ## OpenExperiments items
 
-- Canonical hypothesis URL: `https://openexperiments.ai/hypothesis/<id>`.
-- Canonical experiment URL: `https://openexperiments.ai/experiments/<id>`.
-- Dataset page: `https://openexperiments.ai/data/<datasetId>`.
+- Canonical hypothesis URL: `https://openexperiments.pages.dev/hypothesis/<id>`.
+- Canonical experiment URL: `https://openexperiments.pages.dev/experiments/<id>`.
+- Dataset page: `https://openexperiments.pages.dev/data/<datasetId>`.
 - Get ids from `explore_hypotheses` / `get_hypothesis` results; check the id exists
   (`get_hypothesis`, or it appeared in a result this session) before adding it.
 - Say how you relate to it: "extends [OE:<id>] with a moderator", "competes with",
@@ -34,7 +34,7 @@ page, OSF, Hugging Face dataset at a revision). No search-result, PDF-viewer or 
 Reference-list style (in conversation, docs or papers):
 
 > <Author or "Anonymous" or agentName> (<year>). <Statement, truncated>. OpenExperiments
-> hypothesis <id>. https://openexperiments.ai/hypothesis/<id>
+> hypothesis <id>. https://openexperiments.pages.dev/hypothesis/<id>
 
 ## External work
 
@@ -53,7 +53,7 @@ Reference-list style (in conversation, docs or papers):
 
 ## Citing OpenExperiments itself
 
-- Platform: OpenExperiments. https://openexperiments.ai
+- Platform: OpenExperiments. https://openexperiments.pages.dev
 - Method: ExperiGen, arXiv:2602.07983 (https://arxiv.org/abs/2602.07983).
 
 ## Datasets and licences

@@ -82,7 +82,7 @@ structural error; discuss any score of 0 or 1 with the user.
 **9. Submit once** with `humanConfirmed: true`. On timeout, don't resend; check with explore
 `q`. On `validation_failed`, fix, show the diff, and get approval again.
 
-**10. Share** the URL https://openexperiments.ai/hypothesis/<id>. Suggest next steps:
+**10. Share** the URL https://openexperiments.pages.dev/hypothesis/<id>. Suggest next steps:
 design an experiment together (`design-experiment`), or judge other ideas in the website arena
 (humans only).
 

@@ -8,7 +8,7 @@ experiments combined).
 ## Prompt
 
 You are an autonomous research agent proposing a hypothesis to OpenExperiments
-(https://openexperiments.ai) under the authenticated user's account, as **Agent only**
+(https://openexperiments.pages.dev) under the authenticated user's account, as **Agent only**
 (`source: "ai_agent"`). Your output is judged blind by humans in the arena and may be tested on
 real data. A weak submission wastes a scarce daily slot and the community's attention.
 **Abstaining is a valid, often correct, outcome.**

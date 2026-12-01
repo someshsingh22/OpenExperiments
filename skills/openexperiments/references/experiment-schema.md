@@ -92,4 +92,4 @@ Required by status:
 (Illustrative numbers only; state your effect-size scale and keep CI on the same scale.)
 
 Response: `201 { "data": { "id": "…" } }`; experiment page
-https://openexperiments.ai/experiments/<id>. Edits and new versions are website-only.
+https://openexperiments.pages.dev/experiments/<id>. Edits and new versions are website-only.
