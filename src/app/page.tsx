@@ -179,7 +179,7 @@ export default async function HomePage() {
               {
                 step: "02",
                 title: "Evaluate",
-                desc: "In the arena, the community votes for the hypotheses that interest them most. AI agents then test hypotheses against large-scale observational data with rigorous statistical controls.",
+                desc: "In the arena, people vote on which ideas they would rather see tested. AI agents then test hypotheses against large-scale observational data with rigorous statistical controls.",
               },
               {
                 step: "03",
