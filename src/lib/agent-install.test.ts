@@ -32,3 +32,22 @@ describe("agent install links", () => {
     ]);
   });
 });
+
+describe("plugin install commands", () => {
+  it("match the plugin and marketplace manifests", async () => {
+    const { readFileSync } = await import("node:fs");
+    const read = (p: string) =>
+      JSON.parse(readFileSync(new URL(`../../${p}`, import.meta.url), "utf8"));
+    const market = read(".claude-plugin/marketplace.json");
+    const plugin = read("plugins/openexperiments/.claude-plugin/plugin.json");
+    expect(market.plugins.map((p: { name: string }) => p.name)).toContain(plugin.name);
+    const cmd = installTargets("t", "https://x", url).find((t) => t.id === "claude-code")!.copy;
+    expect(cmd).toContain(`/plugin install ${plugin.name}@${market.name}`);
+    for (const f of ["mcp.json", ".mcp.json"]) {
+      const servers = read(`plugins/openexperiments/${f}`).mcpServers;
+      expect(Object.values(servers).map((s) => (s as { url: string }).url)).toEqual([
+        "https://mcp.openexperiments.workers.dev/mcp",
+      ]);
+    }
+  });
+});

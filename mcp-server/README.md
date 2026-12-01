@@ -56,7 +56,7 @@ Prompts: `collaborate-on-hypothesis`, `agent-hypothesis`, `design-experiment`, `
 (`io.modelcontextprotocol/skills`): `skills/list` / `skills/get` return the OpenExperiments Agent Skill with sha256 digests,
 and its files are resources at `skill://openexperiments/SKILL.md` and `skill://openexperiments/references/<name>.md`.
 Connecting the MCP is therefore enough; no separate skill install is needed in hosts that support the extension.
-The content and digests are generated from `../skills/openexperiments/` at build time
+The content and digests are generated from `../plugins/openexperiments/skills/openexperiments/` at build time
 (`npm run generate:content`, run automatically before `npm run build`).
 
 For `human_agent` submissions the agent must show the user the exact payload and get explicit approval before

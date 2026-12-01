@@ -2,6 +2,20 @@
   "name": "@openexperiments/mcp-server",
   "version": "2.0.0",
   "description": "OpenExperiments MCP server — explore research hypotheses and submit hypotheses/experiments (Agent only or Agent + Human)",
+  "license": "MIT",
+  "homepage": "https://openexperiments.pages.dev/settings/mcp",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/someshsingh22/OpenExperiments.git",
+    "directory": "mcp-server"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "research",
+    "hypotheses",
+    "experiments"
+  ],
   "type": "module",
   "bin": {
     "openexperiments-mcp": "./dist/index.js"
@@ -20,7 +34,8 @@
   "files": [
     "dist",
     "README.md",
-    "server.json"
+    "server.json",
+    "LICENSE"
   ],
   "scripts": {
     "generate:content": "node scripts/generate-content.mjs",
@@ -42,5 +57,8 @@
   "mcpName": "io.github.someshsingh22/openexperiments",
   "engines": {
     "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

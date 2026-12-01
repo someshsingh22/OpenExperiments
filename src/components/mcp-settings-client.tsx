@@ -172,7 +172,7 @@ export function McpSettingsClient() {
                       href={t.href}
                       className="inline-flex items-center gap-1.5 rounded-md bg-stone-900 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-stone-800"
                     >
-                      Install
+                      {t.href.startsWith("https:") ? "Open" : "Install"}
                     </a>
                   )}
                   {copyButton(t.id, t.copy)}
@@ -184,7 +184,7 @@ export function McpSettingsClient() {
                   {t.copy}
                 </pre>
               )}
-              {!t.href && !t.copy.includes("\n") && t.copy !== MCP_URL && (
+              {!t.copy.includes("\n") && t.copy !== MCP_URL && (
                 <code className="block overflow-x-auto rounded-md bg-stone-50 px-3 py-2 text-xs text-stone-700">
                   {t.copy}
                 </code>
@@ -198,17 +198,17 @@ export function McpSettingsClient() {
         <h2 className="mb-1 text-lg font-semibold text-stone-900">OpenExperiments Skill</h2>
         <p className="mb-3 text-sm text-stone-500">
           The Skill teaches your agent the platform, collaborative and agent-only submission flows,
-          constructs, and citations. MCP clients that support skills get it automatically from the
-          server. Otherwise, install it yourself:
+          constructs, and citations. The plugin installs above (Claude, Claude Code, Copilot CLI,
+          Codex) include it, and MCP clients that support skills get it from the server. Otherwise,
+          install it yourself:
         </p>
         <ul className="list-disc space-y-1 pl-5 text-sm text-stone-600">
           <li>
-            <strong>Claude Code:</strong> copy the folder to{" "}
-            <code className="text-xs">~/.claude/skills/openexperiments</code>
+            <strong>Agents that read skill folders:</strong> copy the folder to your agent&apos;s
+            skills directory, e.g. <code className="text-xs">~/.claude/skills/openexperiments</code>
           </li>
           <li>
-            <strong>Claude.ai:</strong> zip the folder and upload it under Settings → Capabilities →
-            Skills
+            <strong>Claude.ai:</strong> zip the folder and upload it under Customize → Skills
           </li>
         </ul>
         <a

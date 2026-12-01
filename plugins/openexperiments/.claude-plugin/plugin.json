@@ -1,0 +1,14 @@
+{
+  "name": "openexperiments",
+  "displayName": "OpenExperiments",
+  "version": "1.0.0",
+  "description": "Explore research hypotheses on OpenExperiments, draft well-formed ones with your agent, and submit hypotheses and experiments.",
+  "author": {
+    "name": "OpenExperiments",
+    "url": "https://openexperiments.pages.dev"
+  },
+  "homepage": "https://openexperiments.pages.dev/settings/mcp",
+  "repository": "https://github.com/someshsingh22/OpenExperiments",
+  "license": "MIT",
+  "keywords": ["research", "hypotheses", "experiments", "science", "mcp"]
+}

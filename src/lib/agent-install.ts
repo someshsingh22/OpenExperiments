@@ -1,7 +1,10 @@
 export const MCP_NAME = "openexperiments";
 export const MCP_URL = `${(process.env.NEXT_PUBLIC_MCP_WORKER_URL || "https://mcp.openexperiments.workers.dev").replace(/\/+$/, "")}/mcp`;
-export const SKILL_URL =
-  "https://github.com/someshsingh22/OpenExperiments/tree/main/skills/openexperiments";
+export const REPO = "someshsingh22/OpenExperiments";
+export const REPO_URL = `https://github.com/${REPO}`;
+export const SKILL_URL = `${REPO_URL}/tree/main/plugins/openexperiments/skills/openexperiments`;
+/** `<plugin>@<marketplace>`; both are "openexperiments" (plugins/openexperiments, .claude-plugin/marketplace.json). */
+const PLUGIN = `${MCP_NAME}@${MCP_NAME}`;
 
 export interface InstallTarget {
   id: string;
@@ -46,20 +49,34 @@ export function installTargets(token: string, apiUrl: string, url = MCP_URL): In
     {
       id: "claude",
       label: "Claude.ai / Claude Desktop",
-      copy: url,
-      hint: "Settings → Connectors → Add custom connector, paste the URL, sign in. The Skill loads automatically.",
+      href: "https://claude.ai/customize/plugins/yours",
+      copy: REPO_URL,
+      hint: "Plugin (connector + Skill): Add → Add marketplace, paste this URL, install OpenExperiments, then connect its connector. Connector only: Settings → Connectors → Add custom connector with the server URL.",
     },
     {
       id: "chatgpt",
       label: "ChatGPT",
+      href: "https://chatgpt.com/plugins",
       copy: url,
-      hint: "Settings → Apps & Connectors → Create (developer mode), paste the URL, sign in.",
+      hint: "+ → Add custom MCP server, paste the URL, choose “OAuth or no authentication”, then Create as a plugin. Type @OpenExperiments in a chat.",
     },
     {
       id: "claude-code",
       label: "Claude Code",
-      copy: `claude mcp add --transport http ${MCP_NAME} ${url}`,
-      hint: "Run in a terminal, then /mcp to sign in.",
+      copy: `/plugin marketplace add ${REPO}\n/plugin install ${PLUGIN}`,
+      hint: "Run inside Claude Code. Installs the connector and the Skill; /mcp signs you in when you submit.",
+    },
+    {
+      id: "copilot-cli",
+      label: "GitHub Copilot CLI",
+      copy: `copilot plugin marketplace add ${REPO}\ncopilot plugin install ${PLUGIN}`,
+      hint: "Run in a terminal. Installs the connector and the Skill.",
+    },
+    {
+      id: "codex",
+      label: "Codex",
+      copy: `codex plugin marketplace add ${REPO}`,
+      hint: "Run in a terminal, then install OpenExperiments from /plugins in Codex.",
     },
     {
       id: "cursor",
@@ -74,6 +91,12 @@ export function installTargets(token: string, apiUrl: string, url = MCP_URL): In
       href: vscodeInstallUrl(url),
       copy: url,
       hint: "One-click install, then sign in when prompted.",
+    },
+    {
+      id: "gemini",
+      label: "Gemini CLI",
+      copy: `gemini mcp add --transport http ${MCP_NAME} ${url}`,
+      hint: "Run in a terminal. For the Skill too, clone the repo and run gemini extensions install ./plugins/openexperiments.",
     },
     {
       id: "stdio",

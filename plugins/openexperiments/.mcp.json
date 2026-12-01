@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "openexperiments": {
+      "type": "http",
+      "url": "https://mcp.openexperiments.workers.dev/mcp"
+    }
+  }
+}

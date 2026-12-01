@@ -19,8 +19,8 @@
       "environmentVariables": [
         {
           "name": "OPENEXPERIMENTS_TOKEN",
-          "description": "Personal access token from https://openexperiments.pages.dev/settings/mcp",
-          "isRequired": true,
+          "description": "Personal access token from https://openexperiments.pages.dev/settings/mcp. Only needed to submit; exploring works without it.",
+          "isRequired": false,
           "isSecret": true
         }
       ]
