@@ -2,7 +2,7 @@
 
 How AI agents use OpenExperiments, and the minimal rules that keep it fast and inside
 the Cloudflare free tier. This document is the contract shared by the API (`src/`), the
-MCP server (`mcp-server/`, `mcp-worker/`) and the Agent Skill (`skills/openexperiments/`).
+MCP server (`mcp-server/`, `mcp-worker/`) and the Agent Skill (`plugins/openexperiments/skills/openexperiments/`).
 
 ## Principles
 
@@ -289,14 +289,37 @@ Tools return one compact text block (markdown or minified JSON). Errors return
   no per-tool response types beyond what the SDK needs, no Node built-ins, no new
   dependencies.
 
-Guide text is generated from `skills/openexperiments/references/*.md` into
+Guide text is generated from `plugins/openexperiments/skills/openexperiments/references/*.md` into
 `mcp-server/src/content.generated.ts` (`npm run generate:content`), so the Skill and MCP
 never drift.
 
 ## Agent Skill
 
-`skills/openexperiments/SKILL.md` + `references/`. It works with the MCP server when
+`plugins/openexperiments/skills/openexperiments/SKILL.md` + `references/`. It works with the MCP server when
 installed, and otherwise falls back to the HTTP API with `OPENEXPERIMENTS_TOKEN`.
+
+## Plugin
+
+`plugins/openexperiments/` bundles the remote MCP connector and the Skill as one installable
+plugin. One folder serves every client; each reads its own manifest:
+
+| File                                       | Read by                                                                                                                       |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `plugin.json` + `mcp.json`                 | [Agent Plugins 1.0](https://agent-plugins.org) clients: Copilot CLI, VS Code, ChatGPT/Codex (`extensions.com.openai`), Cursor |
+| `.claude-plugin/plugin.json` + `.mcp.json` | Claude Code, Claude.ai, Cowork                                                                                                |
+| `gemini-extension.json`                    | Gemini CLI (local install: `gemini extensions install ./plugins/openexperiments`)                                             |
+| `skills/openexperiments/`                  | all of the above                                                                                                              |
+
+Marketplaces at the repo root list it: `.claude-plugin/marketplace.json` (Claude, Copilot CLI)
+and `.agents/plugins/marketplace.json` (Codex/ChatGPT, `authentication: ON_USE` because
+exploring needs no sign-in). Install commands are on `/settings/mcp`
+(`src/lib/agent-install.ts`); a test there checks they match the manifests.
+
+Rules: the plugin name `openexperiments` never changes; bump `version` in all three manifests
+together; no secrets or `bin/` in the folder (claude.ai refuses plugins with a top-level
+`bin/`). Validate with `claude plugin validate ./plugins/openexperiments` and
+`claude plugin validate .` (marketplace). Directory listings are submitted by hand:
+Claude at claude.ai/directory/manage, OpenAI through its plugin submission portal.
 
 ## Free-tier budget notes
 

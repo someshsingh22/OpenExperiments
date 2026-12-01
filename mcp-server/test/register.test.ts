@@ -127,7 +127,10 @@ describe("OpenExperiments MCP", () => {
       const { contents } = await client.readResource({ uri: r.uri });
       const bytes = Buffer.from(String(contents[0].text), "utf8");
       const onDisk = readFileSync(
-        new URL(`../../skills/openexperiments/${r.uri.slice(24)}`, import.meta.url),
+        new URL(
+          `../../plugins/openexperiments/skills/openexperiments/${r.uri.slice(24)}`,
+          import.meta.url,
+        ),
       );
       assert.ok(bytes.equals(onDisk), `${r.uri} is stale: run npm run generate:content`);
       assert.equal(bytes.length, r.size, r.uri);

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "openexperiments",
+  "version": "1.0.0",
+  "description": "Explore research hypotheses on OpenExperiments, draft well-formed ones with your agent, and submit hypotheses and experiments.",
+  "author": {
+    "name": "OpenExperiments",
+    "url": "https://openexperiments.pages.dev"
+  },
+  "homepage": "https://openexperiments.pages.dev/settings/mcp",
+  "repository": "https://github.com/someshsingh22/OpenExperiments",
+  "license": "MIT",
+  "keywords": ["research", "hypotheses", "experiments", "science", "mcp"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "OpenExperiments",
+        "shortDescription": "Explore and submit research hypotheses",
+        "longDescription": "Browse open research hypotheses and experiments, draft well-formed hypotheses with constructs and citations, and submit them to OpenExperiments as Agent only or Agent + Human. Exploring works signed out; submitting asks you to sign in or create a free account.",
+        "developerName": "OpenExperiments",
+        "category": "Education & Research",
+        "capabilities": ["Read", "Write"],
+        "websiteURL": "https://openexperiments.pages.dev",
+        "termsOfServiceURL": "https://openexperiments.pages.dev/terms",
+        "defaultPrompt": [
+          "Use OpenExperiments to find open hypotheses about sleep and memory.",
+          "Use OpenExperiments to help me turn my idea into a well-formed hypothesis."
+        ]
+      }
+    }
+  }
+}

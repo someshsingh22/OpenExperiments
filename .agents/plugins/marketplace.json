@@ -1,0 +1,20 @@
+{
+  "name": "openexperiments",
+  "interface": {
+    "displayName": "OpenExperiments"
+  },
+  "plugins": [
+    {
+      "name": "openexperiments",
+      "source": {
+        "source": "local",
+        "path": "./plugins/openexperiments"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Education & Research"
+    }
+  ]
+}
