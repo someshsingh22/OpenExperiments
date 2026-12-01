@@ -1,5 +1,5 @@
 {
-  "name": "openexperiments-mcp",
+  "name": "mcp",
   "compatibility_date": "2025-04-01",
   "main": "src/index.ts",
   "vars": {
