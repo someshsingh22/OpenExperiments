@@ -1,10 +1,15 @@
 export const runtime = "edge";
 
 import { getDB } from "@/db";
-import { arenaVotes, arenaMatchups } from "@/db/schema";
-import { eq, and, sql } from "drizzle-orm";
-import { updateWinRatesForMatchup } from "@/lib/arena-stats";
-import { invalidateCached } from "@/lib/edge-cache";
+import { arenaVotes, arenaMatchups, hypotheses } from "@/db/schema";
+import { and, eq, inArray, or, sql } from "drizzle-orm";
+import { arenaVoter, parseNewPairId, parsePresentedMatchupId } from "@/lib/arena-pairing";
+import {
+  claimedRefit,
+  inBackground,
+  recordVoteForRefit,
+  runClaimedRefit,
+} from "@/lib/arena-ranking";
 import { enforceRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 import { rejectBearer } from "@/lib/agent";
 
@@ -45,55 +50,68 @@ export async function POST(request: Request) {
     return Response.json({ error: "vote must be a, b, tie, or both_weak" }, { status: 400 });
   }
 
-  const { getSession } = await import("@/lib/auth");
-  const user = await getSession(request);
+  const { baseId, reversed } = parsePresentedMatchupId(matchupId);
+  // Votes are stored relative to the matchup row, not the on-screen order.
+  const stored = reversed && vote === "a" ? "b" : reversed && vote === "b" ? "a" : vote;
+  const voter = await arenaVoter(request);
   const db = getDB();
 
-  // Dedup: use userId if logged in, otherwise hash IP
-  let ipHash: string | null = null;
-  if (user) {
-    const [existing] = await db
-      .select()
+  const [votes, matchups] = await db.batch([
+    db
+      .select({ id: arenaVotes.id })
       .from(arenaVotes)
-      .where(and(eq(arenaVotes.matchupId, matchupId), eq(arenaVotes.userId, user.id)))
-      .limit(1);
-    if (existing) {
-      return Response.json({ error: "Already voted on this matchup" }, { status: 409 });
-    }
-  } else {
-    const ip =
-      request.headers.get("cf-connecting-ip") ||
-      request.headers.get("x-forwarded-for") ||
-      "unknown";
-    const encoder = new TextEncoder();
-    const hashData = encoder.encode(ip + "-openexperiments-salt");
-    const hashBuffer = await crypto.subtle.digest("SHA-256", hashData);
-    ipHash = Array.from(new Uint8Array(hashBuffer))
-      .map((b) => b.toString(16).padStart(2, "0"))
-      .join("");
-
-    const [existing] = await db
-      .select()
-      .from(arenaVotes)
-      .where(and(eq(arenaVotes.matchupId, matchupId), eq(arenaVotes.voterIpHash, ipHash)))
-      .limit(1);
-    if (existing) {
-      return Response.json({ error: "Already voted on this matchup" }, { status: 409 });
-    }
+      .where(
+        and(
+          eq(arenaVotes.matchupId, baseId),
+          voter.userId !== null
+            ? eq(arenaVotes.userId, voter.userId)
+            : eq(arenaVotes.voterIpHash, voter.ipHash),
+        ),
+      )
+      .limit(1),
+    db
+      .select({ a: arenaMatchups.hypothesisAId, b: arenaMatchups.hypothesisBId })
+      .from(arenaMatchups)
+      .where(eq(arenaMatchups.id, baseId))
+      .limit(1),
+  ]);
+  if (votes.length > 0) {
+    return Response.json({ error: "Already voted on this matchup" }, { status: 409 });
   }
 
-  // Verify matchup exists
-  const [matchup] = await db
-    .select()
-    .from(arenaMatchups)
-    .where(eq(arenaMatchups.id, matchupId))
-    .limit(1);
-
-  if (!matchup) {
-    return Response.json({ error: "Matchup not found" }, { status: 404 });
+  let pair = matchups[0];
+  if (!pair) {
+    // First vote on a pair served on the fly: it must still be a valid pairing
+    // that has no row under another ID (e.g. one seeded by the launch script).
+    const ids = parseNewPairId(baseId);
+    if (!ids) return Response.json({ error: "Matchup not found" }, { status: 404 });
+    const [a, b] = ids;
+    const [members, existing] = await db.batch([
+      db
+        .select({ problemStatement: hypotheses.problemStatement })
+        .from(hypotheses)
+        .where(and(inArray(hypotheses.id, ids), eq(hypotheses.phase, "live"))),
+      db
+        .select({ id: arenaMatchups.id })
+        .from(arenaMatchups)
+        .where(
+          or(
+            and(eq(arenaMatchups.hypothesisAId, a), eq(arenaMatchups.hypothesisBId, b)),
+            and(eq(arenaMatchups.hypothesisAId, b), eq(arenaMatchups.hypothesisBId, a)),
+          ),
+        )
+        .limit(1),
+    ]);
+    if (
+      members.length !== 2 ||
+      members[0].problemStatement !== members[1].problemStatement ||
+      existing.length > 0
+    ) {
+      return Response.json({ error: "Matchup not found" }, { status: 404 });
+    }
+    pair = { a, b };
   }
 
-  const voteId = crypto.randomUUID();
   const now = Math.floor(Date.now() / 1000);
 
   // Build the counter update (both_weak bumps only total_votes).
@@ -102,30 +120,51 @@ export async function POST(request: Request) {
     updatedAt: now,
   };
   const counters =
-    vote === "a"
+    stored === "a"
       ? { ...base, votesA: sql`${arenaMatchups.votesA} + 1` }
-      : vote === "b"
+      : stored === "b"
         ? { ...base, votesB: sql`${arenaMatchups.votesB} + 1` }
-        : vote === "tie"
+        : stored === "tie"
           ? { ...base, votesTie: sql`${arenaMatchups.votesTie} + 1` }
           : base;
 
-  // Insert the vote row and bump the matchup counters atomically. D1 runs a
-  // batch as a single transaction, so the vote and its count can't desync, and
-  // the (matchup_id, user_id) unique index makes a concurrent double-vote fail
-  // here rather than slip past the check-then-insert above (TOCTOU).
+  // One atomic D1 batch: create the row on a pair's first vote (a no-op
+  // otherwise), insert the vote, bump the counters, and mark ratings dirty.
+  // The unique vote indexes make a concurrent double-vote fail here rather
+  // than slip past the check above (TOCTOU). Ratings are refit in aggregate
+  // at most every REFIT_INTERVAL_SECONDS, not per vote.
+  let counts: { totalVotes: number; votesA: number; votesB: number; votesTie: number };
+  let marker: { windowStart: number; count: number } | undefined;
   try {
-    await db.batch([
+    const [, , updated, markers] = await db.batch([
+      db
+        .insert(arenaMatchups)
+        .values({
+          id: baseId,
+          hypothesisAId: pair.a,
+          hypothesisBId: pair.b,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .onConflictDoNothing(),
       db.insert(arenaVotes).values({
-        id: voteId,
-        matchupId,
-        userId: user?.id ?? null,
-        voterIpHash: ipHash,
-        vote,
+        id: crypto.randomUUID(),
+        matchupId: baseId,
+        userId: voter.userId,
+        voterIpHash: voter.ipHash,
+        vote: stored,
         createdAt: now,
       }),
-      db.update(arenaMatchups).set(counters).where(eq(arenaMatchups.id, matchupId)),
+      db.update(arenaMatchups).set(counters).where(eq(arenaMatchups.id, baseId)).returning({
+        totalVotes: arenaMatchups.totalVotes,
+        votesA: arenaMatchups.votesA,
+        votesB: arenaMatchups.votesB,
+        votesTie: arenaMatchups.votesTie,
+      }),
+      recordVoteForRefit(db, now),
     ]);
+    counts = updated[0];
+    marker = markers[0];
   } catch (err) {
     if (err instanceof Error && err.message.includes("UNIQUE")) {
       return Response.json({ error: "Already voted on this matchup" }, { status: 409 });
@@ -133,33 +172,15 @@ export async function POST(request: Request) {
     throw err;
   }
 
-  // Recompute denormalized win rates. Derived + idempotent, so it's fine that
-  // this runs after (not inside) the atomic batch — a later vote recomputes it.
-  await updateWinRatesForMatchup(db, matchupId);
-
-  // Win rate is displayed on the home/explore listings and both hypothesis
-  // detail pages; drop their cached snapshots so the vote is reflected.
-  await Promise.all([
-    invalidateCached("home:data"),
-    invalidateCached("explore:data"),
-    invalidateCached(`hypothesis:${matchup.hypothesisAId}`),
-    invalidateCached(`hypothesis:${matchup.hypothesisBId}`),
-  ]);
-
-  // Return updated matchup
-  const [updated] = await db
-    .select()
-    .from(arenaMatchups)
-    .where(eq(arenaMatchups.id, matchupId))
-    .limit(1);
+  if (claimedRefit(marker, now)) await inBackground(() => runClaimedRefit(db));
 
   return Response.json({
     data: {
-      id: updated.id,
-      totalVotes: updated.totalVotes,
-      votesA: updated.votesA,
-      votesB: updated.votesB,
-      votesTie: updated.votesTie,
+      id: matchupId,
+      totalVotes: counts.totalVotes,
+      votesA: reversed ? counts.votesB : counts.votesA,
+      votesB: reversed ? counts.votesA : counts.votesB,
+      votesTie: counts.votesTie,
     },
   });
 }

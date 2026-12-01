@@ -1,57 +1,9 @@
 import { arenaMatchups, hypotheses } from "@/db/schema";
-import { eq, or, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import type { getDB } from "@/db";
 
 type DB = ReturnType<typeof getDB>;
-
-/**
- * Calculate win rates for all hypotheses from matchup data.
- * Formula: (wins + 0.5 * ties) / total_relevant_votes * 100
- */
-export async function getAllWinRates(db: DB): Promise<Map<string, number>> {
-  const matchups = await db
-    .select({
-      hypothesisAId: arenaMatchups.hypothesisAId,
-      hypothesisBId: arenaMatchups.hypothesisBId,
-      votesA: arenaMatchups.votesA,
-      votesB: arenaMatchups.votesB,
-      votesTie: arenaMatchups.votesTie,
-    })
-    .from(arenaMatchups);
-
-  const stats = new Map<string, { wins: number; ties: number; total: number }>();
-
-  const ensure = (id: string) => {
-    if (!stats.has(id)) stats.set(id, { wins: 0, ties: 0, total: 0 });
-    return stats.get(id)!;
-  };
-
-  for (const m of matchups) {
-    const meaningful = m.votesA + m.votesB + m.votesTie;
-    if (meaningful === 0) continue;
-
-    const sA = ensure(m.hypothesisAId);
-    const sB = ensure(m.hypothesisBId);
-
-    sA.wins += m.votesA;
-    sA.ties += m.votesTie;
-    sA.total += meaningful;
-
-    sB.wins += m.votesB;
-    sB.ties += m.votesTie;
-    sB.total += meaningful;
-  }
-
-  const rates = new Map<string, number>();
-  for (const [id, s] of stats) {
-    if (s.total > 0) {
-      rates.set(id, Math.round(((s.wins + 0.5 * s.ties) / s.total) * 100));
-    }
-  }
-
-  return rates;
-}
 
 /**
  * Aggregate win rates by source (Human / agent name).
@@ -146,59 +98,4 @@ export async function getSourceWinRates(db: DB): Promise<
   }
 
   return results.sort((a, b) => b.winRate - a.winRate);
-}
-
-/**
- * After a vote, recompute and persist win rates for both hypotheses in a matchup.
- * Reads only matchups involving those two hypotheses (not the whole table).
- */
-export async function updateWinRatesForMatchup(db: DB, matchupId: string) {
-  const [matchup] = await db
-    .select()
-    .from(arenaMatchups)
-    .where(eq(arenaMatchups.id, matchupId))
-    .limit(1);
-  if (!matchup) return;
-
-  const hypIds = [matchup.hypothesisAId, matchup.hypothesisBId];
-
-  // Fetch all matchups involving either hypothesis
-  const relevant = await db
-    .select()
-    .from(arenaMatchups)
-    .where(
-      or(
-        inArray(arenaMatchups.hypothesisAId, hypIds),
-        inArray(arenaMatchups.hypothesisBId, hypIds),
-      ),
-    );
-
-  // Compute stats for each hypothesis
-  for (const hypId of hypIds) {
-    let wins = 0;
-    let ties = 0;
-    let total = 0;
-
-    for (const m of relevant) {
-      const meaningful = m.votesA + m.votesB + m.votesTie;
-      if (meaningful === 0) continue;
-
-      if (m.hypothesisAId === hypId) {
-        wins += m.votesA;
-        ties += m.votesTie;
-        total += meaningful;
-      } else if (m.hypothesisBId === hypId) {
-        wins += m.votesB;
-        ties += m.votesTie;
-        total += meaningful;
-      }
-    }
-
-    const rate = total > 0 ? Math.round(((wins + 0.5 * ties) / total) * 100) : null;
-
-    await db
-      .update(hypotheses)
-      .set({ winRate: rate, arenaWins: wins, arenaTotal: total })
-      .where(eq(hypotheses.id, hypId));
-  }
 }

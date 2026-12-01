@@ -36,8 +36,8 @@ async function getHypothesis(request: Request, { params }: { params: Promise<{ i
     results[r.experimentId] = r;
   }
 
-  // Win rate: use the denormalized column only (kept current by
-  // updateWinRatesForMatchup on every vote). null means "no votes yet".
+  // Win rate: use the denormalized column only (refreshed with the arena
+  // Bradley–Terry refit, at most ~30s behind). null means "no votes yet".
   // The old fallback scanned the entire arena_matchups table on every request.
   const winRate = hypothesis.winRate;
 

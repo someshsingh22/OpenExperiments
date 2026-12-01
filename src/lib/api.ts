@@ -283,7 +283,14 @@ export async function getMatchup(): Promise<{
 }
 
 export async function getArenaRankings(): Promise<{
-  data: { id: string; statement: string; domain: string[]; winRate: number }[];
+  data: {
+    id: string;
+    statement: string;
+    domain: string[];
+    rating: number;
+    winRate: number;
+    battles: number;
+  }[];
 }> {
   return fetchJSON("/api/arena/rankings");
 }

@@ -346,9 +346,8 @@ export const arenaMatchups = sqliteTable(
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
   },
-  // Win-rate recompute filters matchups by either hypothesis column on every
-  // vote (WHERE hyp_a IN (...) OR hyp_b IN (...)); index both so SQLite can
-  // serve the OR via an index union instead of a full table scan.
+  // Lookups by either hypothesis column (pair dedup, per-hypothesis history)
+  // use these; index both so SQLite can serve an OR via an index union.
   (table) => [
     index("idx_arena_matchups_hyp_a").on(table.hypothesisAId),
     index("idx_arena_matchups_hyp_b").on(table.hypothesisBId),

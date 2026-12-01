@@ -164,7 +164,9 @@ beforeEach(() => {
   auth.user = { id: "user-1" };
   api.getMatchup.mockResolvedValue({ data: matchup });
   api.getArenaRankings.mockResolvedValue({
-    data: [{ id: "a", statement: "Initial ranking", domain: [], winRate: 50 }],
+    data: [
+      { id: "a", statement: "Initial ranking", domain: [], rating: 1000, winRate: 50, battles: 2 },
+    ],
   });
   api.getStarsBatch.mockResolvedValue(stars);
   api.toggleStar.mockResolvedValue({ data: { starred: true, count: 3 } });
@@ -308,16 +310,22 @@ describe("arena request and mutation guards", () => {
 
   it("keeps the latest rankings when the initial response arrives after a successful vote", async () => {
     const initial = deferred<{
-      data: { id: string; statement: string; domain: string[]; winRate: number }[];
+      data: Awaited<ReturnType<typeof import("@/lib/api").getArenaRankings>>["data"];
     }>();
     api.getArenaRankings.mockReturnValueOnce(initial.promise).mockResolvedValueOnce({
-      data: [{ id: "b", statement: "New ranking", domain: [], winRate: 75 }],
+      data: [
+        { id: "b", statement: "New ranking", domain: [], rating: 1100, winRate: 75, battles: 4 },
+      ],
     });
     render();
     await flush();
     await button("B is better")();
     await flush();
-    initial.resolve({ data: [{ id: "a", statement: "Stale ranking", domain: [], winRate: 50 }] });
+    initial.resolve({
+      data: [
+        { id: "a", statement: "Stale ranking", domain: [], rating: 1000, winRate: 50, battles: 2 },
+      ],
+    });
     await flush();
     expect(text()).toContain("New ranking");
     expect(text()).not.toContain("Stale ranking");
