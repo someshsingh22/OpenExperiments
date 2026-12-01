@@ -5,7 +5,7 @@ compatibility_flags = ["nodejs_compat"]
 
 [vars]
 NODE_VERSION = "20"
-ANALYTICS_ENABLED = "false"
+ANALYTICS_ENABLED = "true"
 
 [[analytics_engine_datasets]]
 binding = "TRAFFIC_ANALYTICS"

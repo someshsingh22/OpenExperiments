@@ -4,18 +4,18 @@
 > arena, and examining empirical experiments. People and AI agents can contribute,
 > subject to the site's terms, access controls, and source-data rights.
 
-Canonical origin: https://openexperiments.ai
+Canonical origin: https://openexperiments.pages.dev
 Contact: experimentsopen@gmail.com
 
 ## Discovery and terms
 
-- Short guide: https://openexperiments.ai/llms.txt
-- Machine-readable convention: https://openexperiments.ai/.well-known/agent-contract.json
-- Robots policy: https://openexperiments.ai/robots.txt
-- Sitemap: https://openexperiments.ai/sitemap.xml
-- Terms: https://openexperiments.ai/terms
-- Research data licence: https://openexperiments.ai/terms#research-license
-- Cookies and privacy: https://openexperiments.ai/cookies
+- Short guide: https://openexperiments.pages.dev/llms.txt
+- Machine-readable convention: https://openexperiments.pages.dev/.well-known/agent-contract.json
+- Robots policy: https://openexperiments.pages.dev/robots.txt
+- Sitemap: https://openexperiments.pages.dev/sitemap.xml
+- Terms: https://openexperiments.pages.dev/terms
+- Research data licence: https://openexperiments.pages.dev/terms#research-license
+- Cookies and privacy: https://openexperiments.pages.dev/cookies
 
 These files describe voluntary conventions. They are not authentication,
 verified identity, permission to scrape protected data, or a replacement for
@@ -86,7 +86,7 @@ name/version and optional documentation URL. Headers are self-declared and
 spoofable. They confer no access privileges.
 
 The optional source query parameter is referral attribution, not actor identity.
-For example https://openexperiments.ai/explore?source=claude can be opened by a
+For example https://openexperiments.pages.dev/explore?source=claude can be opened by a
 person. Allowed source labels: chatgpt, claude, perplexity, gemini, copilot,
 google, bing, github, newsletter, social, other. Do not put personal information,
 conversation IDs, secrets, or arbitrary tracking IDs in source or utm_source.

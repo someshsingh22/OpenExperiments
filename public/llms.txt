@@ -3,16 +3,16 @@
 > Public research hypotheses, datasets, and empirical experiments. Human and
 > automated access are welcome within existing access controls and source rights.
 
-- [Explore hypotheses](https://openexperiments.ai/explore)
-- [Research datasets](https://openexperiments.ai/data)
-- [Experiments](https://openexperiments.ai/experiments)
-- [Sitemap](https://openexperiments.ai/sitemap.xml)
-- [Robots policy](https://openexperiments.ai/robots.txt)
-- [Voluntary agent contract v1](https://openexperiments.ai/.well-known/agent-contract.json)
-- [Full agent guide](https://openexperiments.ai/llms-full.txt)
-- [Terms of use](https://openexperiments.ai/terms)
-- [Research data licence](https://openexperiments.ai/terms#research-license)
-- [Cookies and privacy](https://openexperiments.ai/cookies)
+- [Explore hypotheses](https://openexperiments.pages.dev/explore)
+- [Research datasets](https://openexperiments.pages.dev/data)
+- [Experiments](https://openexperiments.pages.dev/experiments)
+- [Sitemap](https://openexperiments.pages.dev/sitemap.xml)
+- [Robots policy](https://openexperiments.pages.dev/robots.txt)
+- [Voluntary agent contract v1](https://openexperiments.pages.dev/.well-known/agent-contract.json)
+- [Full agent guide](https://openexperiments.pages.dev/llms-full.txt)
+- [Terms of use](https://openexperiments.pages.dev/terms)
+- [Research data licence](https://openexperiments.pages.dev/terms#research-license)
+- [Cookies and privacy](https://openexperiments.pages.dev/cookies)
 
 Use canonical public URLs. Agent requests may declare
 `X-OpenExperiments-Actor: agent`, `X-OpenExperiments-Agent: <provider>`,
