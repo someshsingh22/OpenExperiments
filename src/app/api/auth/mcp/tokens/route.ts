@@ -5,6 +5,7 @@ import { mcpTokens } from "@/db/schema";
 import { getSessionWithSource } from "@/lib/auth";
 import { createMcpToken } from "@/lib/mcp-tokens";
 import { and, desc, eq, gt, isNull, or } from "drizzle-orm";
+import { rejectBearer } from "@/lib/agent";
 
 const ACTIVE_TOKEN_LIMIT = 25;
 const ALLOWED_EXPIRY_DAYS = [7, 30, 90, 365] as const;
@@ -65,6 +66,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const denied = rejectBearer(request);
+  if (denied) return denied;
   const user = await getCookieUser(request);
   if (!user) return json({ error: "Unauthorized" }, { status: 401 });
 

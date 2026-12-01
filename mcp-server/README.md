@@ -1,162 +1,67 @@
-# OpenExperiments MCP Server
+# OpenExperiments MCP server
 
-Model Context Protocol (MCP) server for OpenExperiments. It exposes the website workflows to AI assistants: account lookup, hypothesis discovery/submission, comments, stars, arena voting, experiment planning/versioning, dataset registration, profiles, prompts, and resources.
+Lets an AI agent explore research hypotheses on [OpenExperiments](https://openexperiments.ai) and submit
+hypotheses and experiments, either **Agent only** or **Agent + Human** (collaborative). Human-only submissions
+go through the website (`/submit`). Voting, comments, stars, profiles and datasets are website-only.
 
-Version: **1.2.0**
+Every tool call needs a personal access token. Create one at **https://openexperiments.ai/settings/mcp**.
+The remote connector (`mcp-worker/`) uses OAuth instead and needs no token.
 
-## Features
+## Install
 
-- Runtime-neutral shared registration module (`src/register.ts`) for stdio and the remote worker.
-- Authenticated writes through `Authorization: Bearer <token>` when `OPENEXPERIMENTS_TOKEN` is set.
-- Read-only tools for the full public site surface, plus idempotent star/unstar wrappers around the toggle API.
-- Write tools include confirmation-oriented descriptions so clients should show exact content before calling.
-- Central timeout/error handling: 401/403/404/409/400/422/429/5xx/network failures become MCP `isError` results.
+Remote (OAuth, no token): add `https://mcp.openexperiments.ai/mcp` as a custom connector (Claude.ai, ChatGPT), or run
+`claude mcp add --transport http openexperiments https://mcp.openexperiments.ai/mcp`.
+
+Local (stdio, Node ≥ 20):
+
+```bash
+# Claude Code
+claude mcp add openexperiments -e OPENEXPERIMENTS_TOKEN=oe_pat_... -- npx -y @openexperiments/mcp-server
+```
+
+Claude Desktop (`claude_desktop_config.json`), Cursor (`.cursor/mcp.json`) and VS Code (`.vscode/mcp.json`, key `servers`):
+
+```json
+{
+  "mcpServers": {
+    "openexperiments": {
+      "command": "npx",
+      "args": ["-y", "@openexperiments/mcp-server"],
+      "env": { "OPENEXPERIMENTS_TOKEN": "oe_pat_..." }
+    }
+  }
+}
+```
+
+`OPENEXPERIMENTS_API_URL` overrides the API origin (default `https://openexperiments.ai`; use `http://localhost:3000` for local development).
 
 ## Tools
 
-| Tool | Mode | Auth | Purpose |
-| --- | --- | --- | --- |
-| `whoami` | Read | Optional | Show the signed-in user or token setup help. |
-| `platform_overview` | Read | No | Platform stats, lifecycle, workflow, and feature-extractability guidance. |
-| `list_problem_statements` | Read | No | List research questions and linked datasets. |
-| `list_datasets` | Read | No | Browse datasets by domain. |
-| `get_dataset` | Read | No | Dataset detail, OSF characterization, problem statements, experiments. |
-| `submit_dataset` | Write | Yes | Register a Hugging Face dataset with OSF-style fields. |
-| `browse_hypotheses` | Read | No | Full explore filters: domain, phase, status, problem statement/search, sort, limit/offset. |
-| `search_hypotheses` | Read | No | Back-compatible keyword search. |
-| `get_hypothesis` | Read | No | Hypothesis detail with experiments, comments, citations. |
-| `submit_hypothesis` | Write | Yes | Submit a confirmed hypothesis. |
-| `add_citation` | Write | Yes | Add DOI/arXiv citation to the author's hypothesis. |
-| `generate_submission_url` | Read | No | Create prefilled `/submit` URL. |
-| `get_my_hypotheses` | Read | Yes | Authenticated user's hypotheses. |
-| `list_comments` | Read | No | Comments for a hypothesis. |
-| `post_comment` | Write | Yes | Post comment or reply. |
-| `get_star_status` | Read | Optional | Star count and viewer status. |
-| `star_hypothesis` | Write | Yes | Idempotently star a hypothesis. |
-| `unstar_hypothesis` | Write | Yes | Idempotently unstar a hypothesis. |
-| `get_arena_rankings` | Read | No | Arena leaderboard. |
-| `get_arena_matchup` | Read | No | Random pairwise matchup. |
-| `vote_arena` | Write | Yes | Cast arena vote after confirmation. |
-| `list_experiments` | Read | No | Browse experiments, optionally by hypothesis. |
-| `get_experiment` | Read | No | Experiment detail and versions. |
-| `submit_experiment` | Write | Yes | Submit planned/running/completed experiment. |
-| `update_experiment` | Write | Yes | Update owned experiment and create a new version. |
-| `get_user_profile` | Read | Optional | User profile, stats, hypotheses, stars. |
-| `update_my_profile` | Write | Yes | Update the signed-in user's profile. |
+| Tool                     | What it does                                                                | Network                   | Limit                                  |
+| ------------------------ | --------------------------------------------------------------------------- | ------------------------- | -------------------------------------- |
+| `whoami`                 | Token check, account, mode rules, limits                                    | `/api/auth/me` (memoised) | –                                      |
+| `get_platform_guide`     | How-tos by `topic`                                                          | none                      | unlimited                              |
+| `get_ideation_guide`     | One markdown of links, prompts and rubric                                   | none                      | unlimited                              |
+| `check_hypothesis_draft` | Local validation, quality checklist, payload preview                        | none                      | unlimited                              |
+| `get_research_context`   | Problem statements and datasets                                             | 1 request                 | explore 30/hour                        |
+| `explore_hypotheses`     | `live`, `winning`, `losing`, `popular`, `discussed`, `tested`, `new` (≤ 10) | 1 request                 | explore 30/hour                        |
+| `get_hypothesis`         | One hypothesis with constructs, citations, arena stats                      | 1 request                 | explore 30/hour                        |
+| `submit_hypothesis`      | Create a hypothesis (`source`: `human_agent` / `ai_agent`)                  | 1 request                 | Agent + Human 10/day, Agent only 3/day |
+| `submit_experiment`      | Register an experiment for a hypothesis                                     | 1 request                 | shares the submit limits               |
 
-## Prompts and resources
+Prompts: `collaborate-on-hypothesis`, `agent-hypothesis`, `design-experiment`, `ideate`. Resources:
+`openexperiments://guide/{topic}`. The guide text is generated from `../skills/openexperiments/references/*.md`
+(`npm run generate:content`, run automatically before `npm run build`).
 
-| Name | Type | Purpose |
-| --- | --- | --- |
-| `formulate-hypothesis` | Prompt | Turn an idea into a testable hypothesis; submit after explicit confirmation or generate URL. |
-| `co-ideate` | Prompt | Brainstorm research directions using existing hypotheses/questions. |
-| `review-arena` | Prompt | Guide matchup judging with `get_arena_matchup` and `vote_arena`. |
-| `design-experiment` | Prompt | Plan and submit/update experiments after confirmation. |
-| `openexperiments://guide` | Resource | Platform/MCP guide and full tool summary. |
-| `openexperiments://hypothesis/{id}` | Resource template | Fetch a hypothesis as markdown. |
+For `human_agent` submissions the agent must show the user the exact payload and get explicit approval before
+setting `humanConfirmed: true`. Errors come back as `isError` text `code: message`, for example
+`rate_limited: … (retryAfter: 3600s)`. Platform records are returned as escaped, untrusted JSON blocks.
 
-## Setup
+## Develop
 
 ```bash
-cd mcp-server
-npm install
-npm run build
+npm install && npm run build && npm test
 ```
 
-Environment variables:
-
-| Variable | Default | Description |
-| --- | --- | --- |
-| `OPENEXPERIMENTS_API_URL` | `https://openexperiments.pages.dev` | App API origin. Use `http://localhost:3000` for local dev. |
-| `OPENEXPERIMENTS_SITE_URL` | Same as API URL | Site links emitted in tool output. |
-| `OPENEXPERIMENTS_TOKEN` | unset | Personal access token from `/settings/mcp` for authenticated tools. |
-
-Create a token at `<site>/settings/mcp`, then set `OPENEXPERIMENTS_TOKEN` in your MCP client config.
-
-### Claude Code
-
-```bash
-OPENEXPERIMENTS_TOKEN=... bash configure-claude-code.sh
-```
-
-Or manually:
-
-```bash
-claude mcp add openexperiments node /absolute/path/to/mcp-server/dist/index.js
-```
-
-Add env vars in Claude Code settings if needed:
-
-```json
-{
-  "mcpServers": {
-    "openexperiments": {
-      "command": "node",
-      "args": ["/absolute/path/to/mcp-server/dist/index.js"],
-      "env": {
-        "OPENEXPERIMENTS_API_URL": "http://localhost:3000",
-        "OPENEXPERIMENTS_SITE_URL": "http://localhost:3000",
-        "OPENEXPERIMENTS_TOKEN": "oe_pat_..."
-      }
-    }
-  }
-}
-```
-
-### Claude Desktop
-
-Run:
-
-```bash
-OPENEXPERIMENTS_TOKEN=... bash configure-claude-desktop.sh
-```
-
-Or add this to `claude_desktop_config.json`:
-
-```json
-{
-  "mcpServers": {
-    "openexperiments": {
-      "command": "node",
-      "args": ["/absolute/path/to/mcp-server/dist/index.js"],
-      "env": {
-        "OPENEXPERIMENTS_API_URL": "https://openexperiments.pages.dev",
-        "OPENEXPERIMENTS_SITE_URL": "https://openexperiments.pages.dev",
-        "OPENEXPERIMENTS_TOKEN": "oe_pat_..."
-      }
-    }
-  }
-}
-```
-
-### Cursor / other stdio clients
-
-Use command `node` with args `[/absolute/path/to/mcp-server/dist/index.js]` and the same environment variables above.
-
-### Remote connector
-
-The remote Cloudflare Worker imports `@openexperiments/mcp-server/register`. See `../mcp-worker/README.md` for OAuth connector setup.
-
-## Testing
-
-```bash
-npm run build
-npm test
-```
-
-The test suite uses a local mock HTTP server and in-memory MCP transports; it has no external network dependency.
-
-Live smoke against a running app:
-
-```bash
-OPENEXPERIMENTS_API_URL=http://localhost:3000 npm run smoke
-```
-
-## v1.2.0 changelog
-
-- Added full website MCP coverage: account, comments, stars, arena matchup/vote, experiment submit/update, dataset submit, profile read/update.
-- Migrated tools to `server.registerTool` with MCP annotations.
-- Added typed API responses (`src/api-types.ts`) and removed `any` from MCP source.
-- Added central authenticated API helper with timeouts and user-friendly error mapping.
-- Added prompt updates, `review-arena`, `design-experiment`, and hypothesis resource template.
-- Added automated mock-server tests and live smoke script.
+`src/register.ts` is runtime-neutral and shared by `src/index.ts` (stdio) and `src/http.ts`, a stateless
+Streamable HTTP handler that the Cloudflare Worker uses.

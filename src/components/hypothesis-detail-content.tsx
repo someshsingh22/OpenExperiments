@@ -28,7 +28,8 @@ import { HypothesisCard } from "@/components/hypothesis-card";
 import type { Hypothesis, Experiment, Comment, Domain } from "@/lib/types";
 import { SITE_CONFIG } from "@/lib/constants";
 import { indexCommentThreads } from "@/lib/comment-threads";
-import { formatDate, formatPValue } from "@/lib/format";
+import { agentLabel, formatDate, formatPValue } from "@/lib/format";
+import { HypothesisConstructs } from "@/components/hypothesis-constructs";
 import { ResearchPlanText } from "@/components/research-plan-text";
 
 const EXP_TYPE_LABELS: Record<Experiment["type"], { label: string; cls: string }> = {
@@ -66,7 +67,8 @@ function doiUrl(doi: string): string {
 }
 
 function generateBibtex(h: Hypothesis): string {
-  const author = h.source === "ai_agent" ? (h.agentName ?? "AI Agent") : "OpenExperiments User(s)";
+  const author =
+    h.source !== "human" ? agentLabel(h.source, h.agentName) : "OpenExperiments User(s)";
   const year = new Date(h.submittedAt).getFullYear();
   const id = h.id.replace(/-/g, "_");
   const siteUrl = SITE_CONFIG.url;
@@ -202,11 +204,11 @@ export function HypothesisDetailContent({
           <div className="flex flex-wrap items-center gap-3 text-sm text-stone-600">
             {revealed ? (
               <span className="flex items-center gap-1">
-                {hypothesis.source === "ai_agent" ? (
+                {hypothesis.source !== "human" ? (
                   <>
                     <Cpu className="h-4 w-4 text-indigo-700" />
                     <span className="font-medium text-indigo-700">
-                      {hypothesis.agentName ?? "AI Agent"}
+                      {agentLabel(hypothesis.source, hypothesis.agentName)}
                     </span>
                   </>
                 ) : (
@@ -274,6 +276,8 @@ export function HypothesisDetailContent({
           </h2>
           <ResearchPlanText text={hypothesis.rationale} />
         </section>
+
+        {hypothesis.constructs && <HypothesisConstructs constructs={hypothesis.constructs} />}
 
         {/* Live notice */}
         {!revealed && (

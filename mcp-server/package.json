@@ -1,7 +1,7 @@
 {
   "name": "@openexperiments/mcp-server",
-  "version": "1.2.0",
-  "description": "MCP server for OpenExperiments — hypothesis formulation, dataset discovery, and research exploration",
+  "version": "2.0.0",
+  "description": "OpenExperiments MCP server — explore research hypotheses and submit hypotheses/experiments (Agent only or Agent + Human)",
   "type": "module",
   "bin": {
     "openexperiments-mcp": "./dist/index.js"
@@ -11,29 +11,36 @@
     "./register": {
       "types": "./dist/register.d.ts",
       "default": "./dist/register.js"
+    },
+    "./http": {
+      "types": "./dist/http.d.ts",
+      "default": "./dist/http.js"
     }
   },
   "files": [
     "dist",
     "README.md",
-    "LICENSE"
+    "server.json"
   ],
   "scripts": {
+    "generate:content": "node scripts/generate-content.mjs",
+    "prebuild": "npm run generate:content",
     "build": "tsc",
     "start": "node dist/index.js",
-    "dev": "tsx src/index.ts",
     "test": "npm run build && tsx --test test/*.test.ts && node --test tests/*.test.mjs",
-    "smoke": "tsx scripts/smoke.ts",
-    "prepare": "npm run build"
+    "prepare": "tsc"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
-    "dotenv": "^17.3.1",
     "zod": "^3.24.0"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
     "tsx": "^4.0.0",
     "typescript": "^5.5.0"
+  },
+  "mcpName": "io.github.someshsingh22/openexperiments",
+  "engines": {
+    "node": ">=20"
   }
 }

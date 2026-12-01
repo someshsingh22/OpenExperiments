@@ -13,7 +13,7 @@ import {
 import { eq, desc, sql, inArray } from "drizzle-orm";
 import { HomeDynamicSections } from "@/components/home-dynamic-sections";
 import { cachedQuery } from "@/lib/edge-cache";
-import type { Hypothesis } from "@/lib/types";
+import type { Hypothesis, Source } from "@/lib/types";
 
 function getHomeData() {
   return cachedQuery("home:data", 300, fetchHomeData);
@@ -103,7 +103,7 @@ async function fetchHomeData() {
     return {
       id: row.id,
       statement: row.statement,
-      source: row.source as "human" | "ai_agent",
+      source: row.source as Source,
       agentName: row.agentName ?? undefined,
       domain: row.domains as string[],
       status: row.status as Hypothesis["status"],

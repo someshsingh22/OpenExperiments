@@ -1,6 +1,6 @@
 {
   "name": "openexperiments-mcp-worker",
-  "version": "1.2.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -14,11 +14,8 @@
   },
   "dependencies": {
     "@cloudflare/workers-oauth-provider": "^0.2.4",
-    "@modelcontextprotocol/sdk": "^1.29.0",
     "@openexperiments/mcp-server": "file:../mcp-server",
-    "agents": "^0.0.78",
-    "hono": "^4.12.27",
-    "zod": "^3.25.76"
+    "hono": "^4.12.27"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20260702.1",

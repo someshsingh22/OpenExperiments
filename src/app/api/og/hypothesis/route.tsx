@@ -120,7 +120,7 @@ export async function GET(request: Request) {
           >
             {statusLabel}
           </div>
-          {source === "ai_agent" && (
+          {source !== "human" && (
             <div
               style={{
                 padding: "6px 14px",
@@ -132,7 +132,7 @@ export async function GET(request: Request) {
                 border: "1px solid #c7d2fe",
               }}
             >
-              AI Generated
+              {source === "human_agent" ? "Agent + Human" : "AI Generated"}
             </div>
           )}
         </div>

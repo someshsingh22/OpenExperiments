@@ -5,7 +5,7 @@ import { hypotheses, problemStatements, comments, experiments } from "@/db/schem
 import { desc, eq, sql, inArray } from "drizzle-orm";
 import { ExploreContent } from "@/components/explore-content";
 import { cachedQuery } from "@/lib/edge-cache";
-import type { Hypothesis, ProblemStatement } from "@/lib/types";
+import type { Hypothesis, ProblemStatement, Source } from "@/lib/types";
 
 async function getExploreData(problemStatementId?: string): Promise<{
   hypotheses: Hypothesis[];
@@ -76,7 +76,7 @@ async function fetchExploreData(problemStatementId?: string): Promise<{
       id: row.id,
       statement: row.statement,
       rationale: row.rationale,
-      source: row.source as "human" | "ai_agent",
+      source: row.source as Source,
       agentName: row.agentName ?? undefined,
       domain: row.domains as string[],
       problemStatement: row.problemStatement,

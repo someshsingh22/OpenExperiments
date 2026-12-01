@@ -1,54 +1,22 @@
+// Stateless remote MCP: OAuth 2.1 (DCR + resource metadata) in front of a fresh McpServer per request.
 import OAuthProvider from "@cloudflare/workers-oauth-provider";
-import { McpAgent } from "agents/mcp";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { registerOpenExperiments } from "@openexperiments/mcp-server/register";
-import app, { AUTH_HELP } from "./app-handler";
+import { handleMcpRequest } from "@openexperiments/mcp-server/http";
+import app, { AUTH_HELP, type Bindings } from "./app-handler";
 
-export interface Env {
-  OPENEXPERIMENTS_API_URL: string;
-  OPENEXPERIMENTS_SITE_URL?: string;
-  MCP_SERVER_SECRET: string;
-  OAUTH_KV: KVNamespace;
-  MCP_AGENT: DurableObjectNamespace;
-}
+const DAY = 86_400;
 
-type Props = {
-  userId: string;
-  appToken: string;
-};
-
-type OpenExperimentsRegisterOptions = Parameters<
-  typeof registerOpenExperiments
->[1] & {
-  authHelp?: string;
-};
-
-export class OpenExperimentsMCP extends McpAgent<Env, unknown, Props> {
-  server = new McpServer({ name: "openexperiments", version: "1.2.0" });
-
-  async init() {
-    const apiUrl = this.env.OPENEXPERIMENTS_API_URL;
-    const registerOptions: OpenExperimentsRegisterOptions = {
-      apiUrl,
-      siteUrl: this.env.OPENEXPERIMENTS_SITE_URL || apiUrl,
-      getAuthToken: () => this.props?.appToken,
-      authHelp: AUTH_HELP,
-    };
-    registerOpenExperiments(this.server, registerOptions);
-  }
-}
-
-const mcpHandler = OpenExperimentsMCP.serve("/mcp", {
-  binding: "MCP_AGENT",
-});
-const sseHandler = OpenExperimentsMCP.serveSSE("/sse", {
-  binding: "MCP_AGENT",
-});
-
-export default new OAuthProvider<Env>({
+export default new OAuthProvider<Bindings>({
   apiHandlers: {
-    "/mcp": mcpHandler,
-    "/sse": sseHandler,
+    "/mcp": {
+      fetch: (request, env, ctx) =>
+        handleMcpRequest(request, {
+          apiUrl: env.OPENEXPERIMENTS_API_URL,
+          siteUrl: env.OPENEXPERIMENTS_SITE_URL || env.OPENEXPERIMENTS_API_URL,
+          getAuthToken: () =>
+            (ctx as ExecutionContext & { props?: { appToken?: string } }).props?.appToken,
+          authHelp: AUTH_HELP,
+        }),
+    },
   },
   defaultHandler: app,
   authorizeEndpoint: "/authorize",
@@ -56,6 +24,9 @@ export default new OAuthProvider<Env>({
   clientRegistrationEndpoint: "/register",
   allowPlainPKCE: false,
   scopesSupported: ["openexperiments"],
+  // Long TTLs: every token issue/refresh is a KV write (free tier: 1k/day).
+  accessTokenTTL: 30 * DAY,
+  refreshTokenTTL: 180 * DAY,
   resourceMetadata: {
     resource_name: "OpenExperiments MCP Connector",
     scopes_supported: ["openexperiments"],

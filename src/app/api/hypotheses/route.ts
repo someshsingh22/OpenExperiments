@@ -2,10 +2,19 @@ export const runtime = "edge";
 
 import { getDB } from "@/db";
 import { hypotheses, comments, experiments, problemStatements } from "@/db/schema";
-import { eq, and, or, like, desc, sql, inArray, type SQL } from "drizzle-orm";
+import { eq, and, or, like, desc, gt, sql, inArray, type SQL } from "drizzle-orm";
 import { validateHypothesis } from "@/lib/validation";
 import { invalidateHypothesisCaches } from "@/lib/edge-cache";
 import { enforceRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
+import {
+  agentError,
+  agentMode,
+  authRequired,
+  hypothesisUrl,
+  isBearer,
+  submitLimit,
+  validationFailed,
+} from "@/lib/agent";
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
@@ -196,41 +205,98 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const limited = await enforceRateLimit(request, RATE_LIMITS.write);
   if (limited) return limited;
-  const { getSession, requireSession } = await import("@/lib/auth");
-  const user = await getSession(request);
-  const unauthorized = requireSession(user);
-  if (unauthorized) return unauthorized;
+  const { getSession } = await import("@/lib/auth");
+  const user = await getSession(request, { allowBearer: true });
+  if (!user) return authRequired();
 
   const db = getDB();
-  const body = await request.json();
-  const result = validateHypothesis(body as Record<string, unknown>);
-
-  if (!result.ok) {
-    return Response.json({ errors: result.errors }, { status: 400 });
-  }
+  const body = ((await request.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+  const agent = isBearer(request) ? agentMode(body) : null;
+  if (agent instanceof Response) return agent;
+  const result = validateHypothesis(body, agent !== null);
+  if (!result.ok) return validationFailed(result.errors);
 
   const {
     statement,
     rationale,
-    problemStatement,
+    problemStatementId,
     domains,
     source,
     agentName,
     citationDois,
+    relatedHypothesisIds,
+    constructs,
     isAnonymous,
   } = result.data;
+  let { problemStatement } = result.data;
 
   const id = crypto.randomUUID();
   const now = Math.floor(Date.now() / 1000);
+  let psId: string | undefined;
+  let limitHeaders: Record<string, string> = {};
 
-  // Ensure problem statement exists in the catalog
-  const existingPS = await db
-    .select({ id: problemStatements.id })
-    .from(problemStatements)
-    .where(eq(problemStatements.question, problemStatement))
-    .limit(1);
-
-  let psId = existingPS[0]?.id;
+  if (agent) {
+    // One D1 round trip for every agent-side existence/duplicate check.
+    const [ps, related, duplicate] = await db.batch([
+      db
+        .select({ id: problemStatements.id, question: problemStatements.question })
+        .from(problemStatements)
+        .where(eq(problemStatements.id, problemStatementId))
+        .limit(1),
+      db
+        .select({ id: hypotheses.id })
+        .from(hypotheses)
+        .where(inArray(hypotheses.id, relatedHypothesisIds)),
+      db
+        .select({ id: hypotheses.id })
+        .from(hypotheses)
+        .where(
+          and(
+            eq(hypotheses.submittedBy, user.id),
+            gt(hypotheses.createdAt, now - 24 * 60 * 60),
+            eq(hypotheses.statement, statement),
+          ),
+        )
+        .limit(1),
+    ]);
+    if (!ps[0]) {
+      return agentError(400, "unknown_problem_statement", "Unknown problemStatementId", {
+        errors: [{ field: "problemStatementId", message: "Problem statement not found" }],
+      });
+    }
+    if (related.length !== relatedHypothesisIds.length) {
+      const found = new Set(related.map((r) => r.id));
+      return validationFailed([
+        {
+          field: "relatedHypothesisIds",
+          message: `Unknown hypothesis id(s): ${relatedHypothesisIds.filter((r) => !found.has(r)).join(", ")}`,
+        },
+      ]);
+    }
+    if (duplicate[0]) {
+      return agentError(
+        409,
+        "duplicate_submission",
+        "Identical statement submitted in the last 24 h",
+        {
+          data: { id: duplicate[0].id, url: hypothesisUrl(duplicate[0].id) },
+        },
+      );
+    }
+    const limit = await submitLimit(user.id, agent.source);
+    if (limit.response) return limit.response;
+    limitHeaders = limit.headers;
+    psId = ps[0].id;
+    problemStatement = ps[0].question;
+  } else {
+    // Ensure problem statement exists in the catalog
+    const existingPS = await db
+      .select({ id: problemStatements.id })
+      .from(problemStatements)
+      .where(eq(problemStatements.question, problemStatement))
+      .limit(1);
+    psId = existingPS[0]?.id;
+  }
 
   if (!psId) {
     psId = crypto.randomUUID();
@@ -265,18 +331,19 @@ export async function POST(request: Request) {
     id,
     statement,
     rationale,
-    source: source === "ai_agent" ? "ai_agent" : "human",
-    agentName: agentName || null,
+    source: agent?.source ?? source,
+    agentName: agent?.agentName ?? (agentName || null),
     domains,
     problemStatement,
     status: "proposed",
     phase: "live",
     submittedAt: now,
-    submittedBy: user!.id,
+    submittedBy: user.id,
     isAnonymous: isAnonymous ? 1 : 0,
     commentCount: 0,
     citationDois: citationDois ?? [],
-    relatedHypothesisIds: [],
+    relatedHypothesisIds,
+    constructs,
     createdAt: now,
     updatedAt: now,
   });
@@ -299,7 +366,10 @@ export async function POST(request: Request) {
   // A new hypothesis appears on the home, explore, and sitemap listings.
   await invalidateHypothesisCaches();
 
-  return Response.json({ data: { id } }, { status: 201 });
+  return Response.json(
+    { data: { id, url: hypothesisUrl(id) } },
+    { status: 201, headers: limitHeaders },
+  );
 }
 
 // The list body is served via a shared (public) edge cache, so it MUST be

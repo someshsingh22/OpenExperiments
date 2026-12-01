@@ -4,6 +4,7 @@ import { getDB } from "@/db";
 import { mcpTokens } from "@/db/schema";
 import { getSessionWithSource } from "@/lib/auth";
 import { and, eq } from "drizzle-orm";
+import { rejectBearer } from "@/lib/agent";
 
 function json(data: unknown, init?: ResponseInit): Response {
   const headers = new Headers(init?.headers);
@@ -13,6 +14,8 @@ function json(data: unknown, init?: ResponseInit): Response {
 }
 
 export async function DELETE(request: Request, context: { params: Promise<{ id: string }> }) {
+  const denied = rejectBearer(request);
+  if (denied) return denied;
   const session = await getSessionWithSource(request);
   if (!session || session.source !== "cookie") {
     return json({ error: "Unauthorized" }, { status: 401 });

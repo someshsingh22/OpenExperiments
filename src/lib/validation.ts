@@ -1,4 +1,10 @@
 import { FOREKNOWLEDGE_CODES, OSF_SECTIONS, type OsfCharacterization } from "@/lib/osf";
+import {
+  CONSTRUCT_EXTRACTIONS,
+  PREDICTION_DIRECTIONS,
+  type Construct,
+  type HypothesisConstructs,
+} from "@/lib/types";
 
 type FieldError = { field: string; message: string };
 type ValidationResult<T> = { ok: true; data: T } | { ok: false; errors: FieldError[] };
@@ -26,16 +32,107 @@ const ORCID_RE = /^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/;
 // Hugging Face dataset URL: huggingface.co/datasets/<owner>[/<name>]
 const HF_DATASET_RE = /^https?:\/\/huggingface\.co\/datasets\/[\w.-]+(\/[\w.-]+)?\/?$/i;
 
-const VALID_SOURCES = ["human", "ai_agent"] as const;
+const ARXIV_RE = /^(arxiv:)?\d{4}\.\d{4,5}(v\d+)?$/i;
+const HTTPS_RE = /^https:\/\/\S+$/;
 
-export function validateHypothesis(body: Record<string, unknown>): ValidationResult<{
+const VALID_SOURCES = ["human", "ai_agent", "human_agent"] as const;
+const CONSTRUCT_LISTS = [
+  "independent",
+  "dependent",
+  "moderators",
+  "mediators",
+  "controls",
+] as const;
+
+const strings = (v: unknown) =>
+  Array.isArray(v) ? v.filter((d): d is string => typeof d === "string").map((d) => d.trim()) : [];
+
+function text(v: unknown, field: string, max: number, errors: FieldError[], required = true) {
+  const s = trimmed(v);
+  if (required && !s) errors.push({ field, message: `${field} is required` });
+  else if (s.length > max)
+    errors.push({ field, message: `${field} must be at most ${max} characters` });
+  return s;
+}
+
+/** Structured constructs (see docs/agent-access.md); pushes field errors. */
+export function validateConstructs(value: unknown, errors: FieldError[]): HypothesisConstructs {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    errors.push({ field: "constructs", message: "constructs object is required" });
+    return value as HypothesisConstructs;
+  }
+  const c = value as Record<string, unknown>;
+  const lists = {} as Record<(typeof CONSTRUCT_LISTS)[number], Construct[]>;
+  for (const list of CONSTRUCT_LISTS) {
+    const field = `constructs.${list}`;
+    const items = c[list] ?? [];
+    const min = list === "independent" || list === "dependent" ? 1 : 0;
+    if (!Array.isArray(items) || items.length < min || items.length > 8) {
+      errors.push({ field, message: `${field} must list ${min}–8 constructs` });
+      lists[list] = [];
+      continue;
+    }
+    lists[list] = items.map((item: unknown, i) => {
+      const o = (item ?? {}) as Record<string, unknown>;
+      const f = `${field}[${i}]`;
+      const extraction = trimmed(o.extraction) as Construct["extraction"];
+      if (!CONSTRUCT_EXTRACTIONS.includes(extraction)) {
+        errors.push({
+          field: `${f}.extraction`,
+          message: `extraction must be one of ${CONSTRUCT_EXTRACTIONS.join(", ")}`,
+        });
+      }
+      return {
+        name: text(o.name, `${f}.name`, 120, errors),
+        definition: text(o.definition, `${f}.definition`, 1000, errors),
+        operationalization: text(o.operationalization, `${f}.operationalization`, 1000, errors),
+        extraction,
+      };
+    });
+  }
+  const p = (c.prediction ?? {}) as Record<string, unknown>;
+  const direction = trimmed(p.direction) as HypothesisConstructs["prediction"]["direction"];
+  if (!PREDICTION_DIRECTIONS.includes(direction)) {
+    errors.push({
+      field: "constructs.prediction.direction",
+      message: `direction must be one of ${PREDICTION_DIRECTIONS.join(", ")}`,
+    });
+  }
+  const expectedEffect = text(
+    p.expectedEffect,
+    "constructs.prediction.expectedEffect",
+    300,
+    errors,
+    false,
+  );
+  const datasetIds = strings(c.datasetIds).filter(Boolean);
+  if (datasetIds.length > 10) {
+    errors.push({ field: "constructs.datasetIds", message: "At most 10 dataset ids" });
+  }
+  return {
+    ...lists,
+    prediction: expectedEffect ? { direction, expectedEffect } : { direction },
+    unitOfAnalysis: text(c.unitOfAnalysis, "constructs.unitOfAnalysis", 300, errors),
+    falsification: text(c.falsification, "constructs.falsification", 1000, errors),
+    datasetIds,
+  };
+}
+
+/** `agent` = token submission: needs problemStatementId + constructs, stricter citations. */
+export function validateHypothesis(
+  body: Record<string, unknown>,
+  agent = false,
+): ValidationResult<{
   statement: string;
   rationale: string;
   problemStatement: string;
+  problemStatementId: string;
   domains: string[];
   source: string;
   agentName: string | null;
   citationDois: string[];
+  relatedHypothesisIds: string[];
+  constructs: HypothesisConstructs | null;
   isAnonymous: boolean;
 }> {
   const errors: FieldError[] = [];
@@ -64,12 +161,16 @@ export function validateHypothesis(body: Record<string, unknown>): ValidationRes
     if (e) errors.push(e);
   }
 
-  if (!problemStatement)
+  const problemStatementId = agent
+    ? text(body.problemStatementId, "problemStatementId", 100, errors)
+    : "";
+  // Agents reference an existing problem statement by id; the route resolves its text.
+  if (!agent && !problemStatement)
     errors.push({
       field: "problemStatement",
       message: "Please select or enter a problem statement",
     });
-  else {
+  else if (!agent) {
     const e = between(problemStatement, 5, 500, "problemStatement", "Problem statement");
     if (e) errors.push(e);
   }
@@ -81,7 +182,10 @@ export function validateHypothesis(body: Record<string, unknown>): ValidationRes
   }
 
   if (source && !VALID_SOURCES.includes(source as (typeof VALID_SOURCES)[number])) {
-    errors.push({ field: "source", message: "Source must be 'human' or 'ai_agent'" });
+    errors.push({
+      field: "source",
+      message: "Source must be 'human', 'ai_agent' or 'human_agent'",
+    });
   }
 
   if (agentName) {
@@ -90,10 +194,23 @@ export function validateHypothesis(body: Record<string, unknown>): ValidationRes
   }
 
   for (const doi of citationDois) {
-    if (doi && !DOI_RE.test(doi) && !URL_RE.test(doi)) {
+    const valid = agent
+      ? DOI_RE.test(doi) || ARXIV_RE.test(doi) || HTTPS_RE.test(doi)
+      : !doi || DOI_RE.test(doi) || URL_RE.test(doi);
+    if (!valid) {
       errors.push({ field: "citationDois", message: `Invalid DOI or URL: ${doi}` });
       break;
     }
+  }
+
+  const relatedHypothesisIds = agent ? [...new Set(strings(body.relatedHypothesisIds))] : [];
+  const constructs =
+    agent || body.constructs != null ? validateConstructs(body.constructs, errors) : null;
+  if (agent && citationDois.length > 20) {
+    errors.push({ field: "citationDois", message: "At most 20 citations" });
+  }
+  if (relatedHypothesisIds.length > 10 || relatedHypothesisIds.some((id) => !id)) {
+    errors.push({ field: "relatedHypothesisIds", message: "At most 10 hypothesis ids" });
   }
 
   if (errors.length > 0) return { ok: false, errors };
@@ -103,10 +220,13 @@ export function validateHypothesis(body: Record<string, unknown>): ValidationRes
       statement,
       rationale,
       problemStatement,
+      problemStatementId,
       domains,
       source: VALID_SOURCES.includes(source as (typeof VALID_SOURCES)[number]) ? source : "human",
       agentName,
       citationDois,
+      relatedHypothesisIds,
+      constructs,
       isAnonymous,
     },
   };

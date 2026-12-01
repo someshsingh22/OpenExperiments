@@ -103,18 +103,26 @@ export async function createMcpToken(
   };
 }
 
-export async function resolveTokenToUser(
-  db: DB,
-  token: string,
-): Promise<{
+export interface TokenUser {
   id: string;
   email: string | null;
   name: string | null;
   avatarUrl: string | null;
   profileCompleted: number;
-} | null> {
+}
+
+// In-isolate token -> user cache (incl. misses) so agent calls rarely hit D1.
+// Revocation therefore takes effect within TOKEN_CACHE_SECONDS.
+const TOKEN_CACHE_SECONDS = 60;
+const TOKEN_CACHE_MAX = 500;
+const tokenCache = new Map<string, { user: TokenUser | null; until: number }>();
+
+export async function resolveTokenToUser(db: DB, token: string): Promise<TokenUser | null> {
   const tokenHash = await hashMcpSecret(token);
   const now = Math.floor(Date.now() / 1000);
+  const cached = tokenCache.get(tokenHash);
+  if (cached && cached.until > now) return cached.user;
+
   const rows = await db
     .select({
       tokenId: mcpTokens.id,
@@ -131,20 +139,31 @@ export async function resolveTokenToUser(
     .where(eq(mcpTokens.tokenHash, tokenHash))
     .limit(1);
 
-  if (rows.length === 0) return null;
-
   const row = rows[0];
-  if (row.tokenExpiresAt !== null && row.tokenExpiresAt <= now) return null;
+  const user =
+    row && (row.tokenExpiresAt === null || row.tokenExpiresAt > now)
+      ? {
+          id: row.userId,
+          email: row.email,
+          name: row.name,
+          avatarUrl: row.avatarUrl,
+          profileCompleted: row.profileCompleted,
+        }
+      : null;
 
-  if (row.lastUsedAt === null || row.lastUsedAt <= now - LAST_USED_UPDATE_INTERVAL_SECONDS) {
+  if (tokenCache.size >= TOKEN_CACHE_MAX) tokenCache.delete(tokenCache.keys().next().value!);
+  tokenCache.set(tokenHash, {
+    user,
+    until: Math.min(now + TOKEN_CACHE_SECONDS, row?.tokenExpiresAt ?? Infinity),
+  });
+
+  if (
+    row &&
+    user &&
+    (row.lastUsedAt === null || row.lastUsedAt <= now - LAST_USED_UPDATE_INTERVAL_SECONDS)
+  ) {
     await db.update(mcpTokens).set({ lastUsedAt: now }).where(eq(mcpTokens.id, row.tokenId));
   }
 
-  return {
-    id: row.userId,
-    email: row.email,
-    name: row.name,
-    avatarUrl: row.avatarUrl,
-    profileCompleted: row.profileCompleted,
-  };
+  return user;
 }

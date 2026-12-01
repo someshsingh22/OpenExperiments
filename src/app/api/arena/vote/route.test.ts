@@ -243,6 +243,14 @@ describe("arena vote request policy", () => {
     expect(db.batch).toHaveBeenCalledTimes(1);
   });
 
+  it("rejects agent bearer tokens before any database work", async () => {
+    const { db } = mockDatabase();
+    const response = await POST(request(validBody, { Authorization: "Bearer oe_token" }));
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ code: "agent_action_not_allowed" });
+    expectNoDatabaseWork(db);
+  });
+
   it("keeps duplicate-vote rejection ahead of matchup lookup", async () => {
     const { db } = mockDatabase([[{ id: "existing-vote" }]]);
 

@@ -17,9 +17,17 @@ export interface SessionWithSource {
   source: SessionSource;
 }
 
-export async function getSessionWithSource(request: Request): Promise<SessionWithSource | null> {
+export interface SessionOptions {
+  /** Accept `Authorization: Bearer` agent tokens. Only agent-facing routes opt in. */
+  allowBearer?: boolean;
+}
+
+export async function getSessionWithSource(
+  request: Request,
+  { allowBearer = false }: SessionOptions = {},
+): Promise<SessionWithSource | null> {
   const authHeader = request.headers.get("authorization") || "";
-  if (authHeader.startsWith("Bearer ")) {
+  if (allowBearer && authHeader.startsWith("Bearer ")) {
     const token = authHeader.slice(7);
     const { resolveTokenToUser } = await import("@/lib/mcp-tokens");
     const db = getDB();
@@ -74,8 +82,11 @@ export async function getSessionWithSource(request: Request): Promise<SessionWit
   };
 }
 
-export async function getSession(request: Request): Promise<SessionUser | null> {
-  const session = await getSessionWithSource(request);
+export async function getSession(
+  request: Request,
+  options?: SessionOptions,
+): Promise<SessionUser | null> {
+  const session = await getSessionWithSource(request, options);
   return session?.user ?? null;
 }
 

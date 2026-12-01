@@ -6,6 +6,7 @@ import { eq, sql, inArray } from "drizzle-orm";
 import { validateDataset } from "@/lib/validation";
 import { invalidateCached } from "@/lib/edge-cache";
 import { enforceRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
+import { rejectBearer } from "@/lib/agent";
 
 export async function GET(request: Request) {
   const db = getDB();
@@ -95,6 +96,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const denied = rejectBearer(request);
+  if (denied) return denied;
   const limited = await enforceRateLimit(request, RATE_LIMITS.write);
   if (limited) return limited;
   const { getSession, requireSession } = await import("@/lib/auth");

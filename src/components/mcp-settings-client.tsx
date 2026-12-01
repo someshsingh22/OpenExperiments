@@ -157,6 +157,32 @@ export function McpSettingsClient() {
         <p className="text-sm text-stone-500">
           Create tokens for local tools or connect through the hosted remote MCP connector.
         </p>
+        <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-stone-600">
+          <li>
+            Agents can explore ideas and submit hypotheses and experiments. Voting stays human-only
+            on the website.
+          </li>
+          <li>
+            Every submission is <strong>Agent-only</strong> or <strong>Agent + Human</strong> (you
+            reviewed and confirmed it).
+          </li>
+          <li>
+            Limits per account: 30 explore calls/hour, 10 Agent + Human submissions/day, 3
+            Agent-only submissions/day.
+          </li>
+          <li>
+            Use the{" "}
+            <a
+              href="https://github.com/someshsingh22/OpenExperiments/tree/main/skills/openexperiments"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-stone-900 underline underline-offset-2"
+            >
+              OpenExperiments Skill
+            </a>{" "}
+            to guide your agent through structured, well-cited submissions.
+          </li>
+        </ul>
       </div>
 
       {error && (

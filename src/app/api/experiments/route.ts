@@ -1,11 +1,13 @@
 export const runtime = "edge";
 
 import { getDB } from "@/db";
-import { experiments, experimentResults, experimentVersions, users } from "@/db/schema";
+import { experiments, experimentResults, experimentVersions, hypotheses, users } from "@/db/schema";
 import { eq, inArray, desc } from "drizzle-orm";
 import { getSession } from "@/lib/auth";
 import { invalidateExperimentCaches } from "@/lib/edge-cache";
 import { enforceRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
+import { agentMode, authRequired, isBearer, submitLimit, validationFailed } from "@/lib/agent";
+import { SITE_CONFIG } from "@/lib/constants";
 
 function buildResultsResponse(result: {
   pValue: number;
@@ -144,13 +146,13 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const limited = await enforceRateLimit(request, RATE_LIMITS.write);
   if (limited) return limited;
-  const user = await getSession(request);
-  if (!user) {
-    return Response.json({ error: "Authentication required" }, { status: 401 });
-  }
+  const user = await getSession(request, { allowBearer: true });
+  if (!user) return authRequired();
 
   const db = getDB();
-  const body = await request.json();
+  const body = ((await request.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+  const agent = isBearer(request) ? agentMode(body) : null;
+  if (agent instanceof Response) return agent;
   const {
     hypothesisId,
     problemStatementId,
@@ -162,38 +164,40 @@ export async function POST(request: Request) {
     analysisPlan,
     osfLink,
     results,
-  } = body as Record<string, unknown>;
+  } = body;
 
+  const invalid = (field: string, message: string) => validationFailed([{ field, message }]);
   if (!hypothesisId || !type) {
-    return Response.json({ error: "hypothesisId and type are required" }, { status: 400 });
+    return invalid(hypothesisId ? "type" : "hypothesisId", "hypothesisId and type are required");
   }
 
   if (!datasetId && !datasetName) {
-    return Response.json(
-      { error: "Either datasetId or datasetName must be provided" },
-      { status: 400 },
-    );
+    return invalid("datasetId", "Either datasetId or datasetName must be provided");
   }
 
   // Status-conditional validation
   if ((status === "running" || status === "completed") && !methodology) {
-    return Response.json(
-      { error: "Methodology is required for running/completed experiments" },
-      { status: 400 },
-    );
+    return invalid("methodology", "Methodology is required for running/completed experiments");
   }
   if (status === "completed" && !analysisPlan) {
-    return Response.json(
-      { error: "Analysis plan is required for completed experiments" },
-      { status: 400 },
-    );
+    return invalid("analysisPlan", "Analysis plan is required for completed experiments");
   }
   const r = results as Record<string, unknown> | undefined;
   if (status === "completed" && (!r || !r.summary)) {
-    return Response.json(
-      { error: "Results summary is required for completed experiments" },
-      { status: 400 },
-    );
+    return invalid("results.summary", "Results summary is required for completed experiments");
+  }
+
+  let limitHeaders: Record<string, string> = {};
+  if (agent) {
+    const [hypothesis] = await db
+      .select({ id: hypotheses.id })
+      .from(hypotheses)
+      .where(eq(hypotheses.id, String(hypothesisId)))
+      .limit(1);
+    if (!hypothesis) return invalid("hypothesisId", "Hypothesis not found");
+    const limit = await submitLimit(user.id, agent.source);
+    if (limit.response) return limit.response;
+    limitHeaders = limit.headers;
   }
 
   const id = crypto.randomUUID();
@@ -221,6 +225,8 @@ export async function POST(request: Request) {
       startedAt: now,
       completedAt: status === "completed" ? now : null,
       submittedBy: user.id,
+      source: agent?.source ?? null,
+      agentName: agent?.agentName ?? null,
       version: 1,
       createdAt: now,
       updatedAt: now,
@@ -260,5 +266,8 @@ export async function POST(request: Request) {
 
   await invalidateExperimentCaches(hypothesisId as string);
 
-  return Response.json({ data: { id } }, { status: 201 });
+  return Response.json(
+    { data: { id, url: `${SITE_CONFIG.url}/experiments/${id}` } },
+    { status: 201, headers: limitHeaders },
+  );
 }

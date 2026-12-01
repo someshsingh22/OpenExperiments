@@ -7,6 +7,7 @@ import { getArenaRankings, getMatchup, castVote, toggleStar, getStarsBatch } fro
 import { useAuth } from "@/components/auth-provider";
 import { DomainTag } from "@/components/domain-tag";
 import type { Domain } from "@/lib/types";
+import { agentLabel } from "@/lib/format";
 
 function ArenaCard({
   hypothesis,
@@ -422,9 +423,9 @@ export default function ArenaPage() {
   // Source labels (revealed after voting)
   const sourceLabel = (h: { source?: string; agentName?: string | null } | null) => {
     if (!h) return "Unknown";
-    return h.source === "ai_agent" ? h.agentName || "AI Agent" : "Human";
+    return !h.source || h.source === "human" ? "Human" : agentLabel(h.source, h.agentName);
   };
-  const sourceIsAI = (h: { source?: string } | null) => h?.source === "ai_agent";
+  const sourceIsAI = (h: { source?: string } | null) => !!h?.source && h.source !== "human";
 
   // Percentages from meaningful votes only (A + B + Tie), excluding both_weak
   const meaningful = matchup ? matchup.votesA + matchup.votesB + matchup.votesTie : 0;

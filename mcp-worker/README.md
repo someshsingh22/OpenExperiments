@@ -1,12 +1,13 @@
 # OpenExperiments Remote MCP Worker
 
-Cloudflare Worker that exposes OpenExperiments as a remote MCP connector for Claude.ai, ChatGPT, Claude Code, and other MCP clients.
+Cloudflare Worker that exposes OpenExperiments as a remote MCP connector for Claude.ai, ChatGPT, Claude Code, and other MCP clients. The connector can explore hypotheses and submit hypotheses and experiments (Agent only or Agent + Human). It cannot vote, comment, star, edit profiles or upload datasets.
 
 ## Architecture
 
 - `@cloudflare/workers-oauth-provider` implements OAuth 2.1 discovery, dynamic client registration, token issuance, and token validation.
-- `agents` `McpAgent` runs the MCP server in a Durable Object and serves both Streamable HTTP (`/mcp`) and legacy SSE (`/sse`).
-- Tool, prompt, and resource definitions are imported from `@openexperiments/mcp-server/register`, built from `../mcp-server/dist`.
+- Stateless: each `POST /mcp` builds a fresh `McpServer` + Streamable HTTP transport (JSON responses) via `@openexperiments/mcp-server/http`. No Durable Objects, no SSE, no session state. `GET`/`DELETE /mcp` return 405.
+- Tools, prompts and resources come from `../mcp-server` (built `dist/`), shared with the stdio server.
+- Access tokens live 30 days and refresh tokens 180 days, to keep KV writes low (free tier: 1k/day).
 - The worker delegates user login to the Next.js app, exchanges the app one-time code for an OpenExperiments bearer token, and stores that token in OAuth grant props.
 
 ## OAuth flow
@@ -31,7 +32,7 @@ Worker
   -> POSTs code to /api/auth/mcp/token with X-MCP-Secret
   -> completes OAuth authorization and stores { userId, appToken } in grant props
 MCP client
-  -> calls /mcp or /sse with the issued bearer token
+  -> calls POST /mcp with the issued bearer token
 ```
 
 ## Local development
@@ -55,7 +56,6 @@ Useful local endpoints:
 - Landing page: `http://localhost:8787/`
 - Health: `http://localhost:8787/health`
 - Streamable HTTP MCP: `http://localhost:8787/mcp`
-- Legacy SSE MCP: `http://localhost:8787/sse`
 
 ## Deployment
 
@@ -73,12 +73,10 @@ Useful local endpoints:
    ```
 
 3. Configure worker vars in `wrangler.jsonc`:
-
    - `OPENEXPERIMENTS_API_URL` — app API origin, e.g. `https://openexperiments.pages.dev`
    - `OPENEXPERIMENTS_SITE_URL` — public website origin; defaults in code to the API URL if omitted
 
 4. Configure matching app environment:
-
    - `MCP_WORKER_URL=https://<worker-origin>`
    - `NEXT_PUBLIC_MCP_WORKER_URL=https://<worker-origin>`
    - `MCP_SERVER_SECRET=<same secret as worker>`
@@ -99,7 +97,7 @@ Useful local endpoints:
   claude mcp add --transport http openexperiments https://<worker-origin>/mcp
   ```
 
-- Claude.ai / ChatGPT: add a custom remote MCP connector URL using `https://<worker-origin>/mcp`. If a client only supports SSE, use `https://<worker-origin>/sse`.
+- Claude.ai / ChatGPT: add a custom remote MCP connector URL using `https://<worker-origin>/mcp`.
 
 ## Security notes
 

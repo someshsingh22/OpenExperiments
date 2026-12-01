@@ -9,6 +9,7 @@ import {
 } from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
 import type { OsfCharacterization } from "@/lib/osf";
+import type { HypothesisConstructs } from "@/lib/types";
 
 // -- Phase B tables (defined now for FK references) --
 
@@ -89,7 +90,7 @@ export const hypotheses = sqliteTable(
     id: text("id").primaryKey(),
     statement: text("statement").notNull(),
     rationale: text("rationale").notNull(),
-    source: text("source").notNull(), // "human" | "ai_agent"
+    source: text("source").notNull(), // "human" | "ai_agent" | "human_agent"
     agentName: text("agent_name"),
     domains: text("domains", { mode: "json" }).notNull().$type<string[]>(),
     problemStatement: text("problem_statement").notNull(),
@@ -110,6 +111,7 @@ export const hypotheses = sqliteTable(
     relatedHypothesisIds: text("related_hypothesis_ids", { mode: "json" })
       .notNull()
       .$type<string[]>(),
+    constructs: text("constructs", { mode: "json" }).$type<HypothesisConstructs>(),
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
   },
@@ -215,6 +217,8 @@ export const experiments = sqliteTable(
     completedAt: integer("completed_at"),
     osfLink: text("osf_link"),
     submittedBy: text("submitted_by").references(() => users.id),
+    source: text("source"), // "human" | "human_agent" | "ai_agent"; null = legacy/human
+    agentName: text("agent_name"),
     version: integer("version").notNull().default(1),
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
