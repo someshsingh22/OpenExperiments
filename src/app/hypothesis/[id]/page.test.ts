@@ -7,7 +7,10 @@ import HypothesisDetailPage from "./page";
 
 const mocks = vi.hoisted(() => ({ select: vi.fn(), row: vi.fn(), notFound: vi.fn() }));
 vi.mock("@/db", () => ({ getDB: () => ({ select: mocks.select }) }));
-vi.mock("@/lib/hypothesis-detail-row", () => ({ getHypothesisDetailRow: mocks.row }));
+vi.mock("@/lib/hypothesis-detail-row", () => ({
+  getHypothesisDetailRow: mocks.row,
+  getHypothesisSubmitterName: async () => null,
+}));
 vi.mock("@/lib/edge-cache", () => ({
   cachedQuery: (_key: string, _ttl: number, load: () => Promise<unknown>) => load(),
 }));

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect, useMemo } from "react";
+import { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import {
   Brain,
   Cpu,
@@ -25,8 +25,9 @@ import { useAuth } from "@/components/auth-provider";
 import { EvidenceBadge } from "@/components/evidence-badge";
 import { DomainTag } from "@/components/domain-tag";
 import { HypothesisCard } from "@/components/hypothesis-card";
-import type { Hypothesis, Experiment, Comment, Domain } from "@/lib/types";
-import { SITE_CONFIG } from "@/lib/constants";
+import { HypothesisDoi } from "@/components/hypothesis-doi";
+import type { Hypothesis, HypothesisDoiVersion, Experiment, Comment, Domain } from "@/lib/types";
+import { generateHypothesisBibtex } from "@/lib/citation";
 import { indexCommentThreads } from "@/lib/comment-threads";
 import { agentLabel, formatDate, formatPValue } from "@/lib/format";
 import { HypothesisConstructs } from "@/components/hypothesis-constructs";
@@ -66,21 +67,6 @@ function doiUrl(doi: string): string {
   return `https://doi.org/${doi.replace(/^https?:\/\//, "").replace("doi.org/", "")}`;
 }
 
-function generateBibtex(h: Hypothesis): string {
-  const author =
-    h.source !== "human" ? agentLabel(h.source, h.agentName) : "OpenExperiments User(s)";
-  const year = new Date(h.submittedAt).getFullYear();
-  const id = h.id.replace(/-/g, "_");
-  const siteUrl = SITE_CONFIG.url;
-  return `@misc{openexperiments_${id},
-  title = {${h.statement}},
-  author = {${author}},
-  year = {${year}},
-  howpublished = {\\url{${siteUrl}/hypothesis/${h.id}}},
-  note = {Accessed: ${new Date().toISOString().split("T")[0]}}
-}`;
-}
-
 function isRevealed(h: Hypothesis): boolean {
   return h.phase === "completed";
 }
@@ -114,6 +100,8 @@ export function HypothesisDetailContent({
   const [commentDoiError, setCommentDoiError] = useState("");
   const [postingComment, setPostingComment] = useState(false);
   const { user, setShowAuthModal } = useAuth();
+  const [latestDoi, setLatestDoi] = useState<HypothesisDoiVersion | null>(null);
+  const handleLatestDoi = useCallback((v: HypothesisDoiVersion | null) => setLatestDoi(v), []);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -244,6 +232,12 @@ export function HypothesisDetailContent({
                 <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
+            <HypothesisDoi
+              hypothesisId={id}
+              revealed={revealed}
+              isAnonymous={!!hypothesis.isAnonymous}
+              onLatestChange={handleLatestDoi}
+            />
             <div className="w-full">
               <div className="mb-2 flex items-center justify-between">
                 <span className="text-xs font-semibold tracking-wider text-stone-600 uppercase">
@@ -251,7 +245,12 @@ export function HypothesisDetailContent({
                 </span>
                 <button
                   onClick={() => {
-                    navigator.clipboard.writeText(generateBibtex(hypothesis));
+                    navigator.clipboard.writeText(
+                      generateHypothesisBibtex(hypothesis, {
+                        accessedOn: new Date().toISOString().slice(0, 10),
+                        doi: latestDoi?.citation,
+                      }),
+                    );
                     setCopying(true);
                     setTimeout(() => setCopying(false), 2000);
                   }}
@@ -262,7 +261,7 @@ export function HypothesisDetailContent({
               </div>
               <div className="rounded-lg border border-stone-200 bg-stone-50 p-4">
                 <pre className="max-h-40 overflow-y-auto font-mono text-xs leading-relaxed whitespace-pre-wrap text-stone-700">
-                  {generateBibtex(hypothesis)}
+                  {generateHypothesisBibtex(hypothesis, { doi: latestDoi?.citation })}
                 </pre>
               </div>
             </div>

@@ -4,7 +4,12 @@ import { cache } from "react";
 import type { Metadata } from "next";
 import { SITE_CONFIG } from "@/lib/constants";
 import { serializeJsonLd } from "@/lib/json-ld";
-import { getHypothesisDetailRow } from "@/lib/hypothesis-detail-row";
+import {
+  getHypothesisDetailRow,
+  getHypothesisSubmitterName,
+  getLatestHypothesisDoi,
+} from "@/lib/hypothesis-detail-row";
+import { citationAuthorName } from "@/lib/citation";
 import { agentLabel } from "@/lib/format";
 
 interface Props {
@@ -14,7 +19,19 @@ interface Props {
 
 const getHypothesisData = cache(async (id: string) => {
   try {
-    return await getHypothesisDetailRow(id);
+    const row = await getHypothesisDetailRow(id);
+    if (!row) return null;
+    const isAnonymous = row.isAnonymous === 1;
+    const [submitterName, latestDoi] = await Promise.all([
+      getHypothesisSubmitterName(row.submittedBy, isAnonymous),
+      getLatestHypothesisDoi(id).catch(() => null),
+    ]);
+    const authorName = citationAuthorName({
+      phase: row.phase === "completed" ? "completed" : "live",
+      isAnonymous,
+      submitterName,
+    });
+    return { ...row, authorName, doi: latestDoi?.citation.doi ?? null };
   } catch {
     return null;
   }
@@ -78,6 +95,8 @@ export async function generateMetadata({
     alternates: { canonical: url },
     other: {
       citation_title: h.statement,
+      ...(h.authorName ? { citation_author: h.authorName } : {}),
+      ...(h.doi ? { citation_doi: h.doi } : {}),
       citation_publication_date: new Date(h.submittedAt * 1000).toISOString().split("T")[0],
       citation_online_date: new Date(h.submittedAt * 1000).toISOString().split("T")[0],
       citation_publisher: SITE_CONFIG.name,
@@ -112,16 +131,37 @@ export default async function HypothesisLayout({ params, children }: Props) {
     url,
     datePublished: new Date(h.submittedAt * 1000).toISOString(),
     dateModified: new Date(h.updatedAt * 1000).toISOString(),
-    author:
-      h.source !== "human"
-        ? {
-            "@type": "SoftwareApplication",
-            name: agentLabel(h.source, h.agentName),
-          }
-        : {
-            "@type": "Person",
-            name: "Community Contributor",
+    // Authorship stays hidden until results are revealed, as on the page itself.
+    ...(h.phase === "completed"
+      ? {
+          author:
+            h.source === "ai_agent"
+              ? {
+                  "@type": "SoftwareApplication",
+                  name: agentLabel(h.source, h.agentName),
+                }
+              : h.source === "human_agent"
+                ? [
+                    { "@type": "Person", name: h.authorName ?? "Community Contributor" },
+                    { "@type": "SoftwareApplication", name: h.agentName || "AI Agent" },
+                  ]
+                : {
+                    "@type": "Person",
+                    name: h.authorName ?? "Community Contributor",
+                  },
+        }
+      : {}),
+    ...(h.doi
+      ? {
+          identifier: {
+            "@type": "PropertyValue",
+            propertyID: "DOI",
+            value: h.doi,
+            url: `https://doi.org/${h.doi}`,
           },
+          sameAs: `https://doi.org/${h.doi}`,
+        }
+      : {}),
     isPartOf: {
       "@type": "WebSite",
       "@id": `${SITE_CONFIG.url}/#website`,

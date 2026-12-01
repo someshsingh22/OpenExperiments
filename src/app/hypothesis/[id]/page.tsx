@@ -5,7 +5,7 @@ import { hypotheses, experiments, experimentResults, comments } from "@/db/schem
 import { eq, inArray } from "drizzle-orm";
 import { HypothesisDetailContent } from "@/components/hypothesis-detail-content";
 import { cachedQuery } from "@/lib/edge-cache";
-import { getHypothesisDetailRow } from "@/lib/hypothesis-detail-row";
+import { getHypothesisDetailRow, getHypothesisSubmitterName } from "@/lib/hypothesis-detail-row";
 import { readHypothesisDetailChunks } from "@/lib/hypothesis-detail-chunks";
 import type { Hypothesis, Experiment, Comment, Source } from "@/lib/types";
 import { notFound } from "next/navigation";
@@ -21,7 +21,8 @@ async function fetchHypothesisDetail(id: string) {
   if (!row) return null;
 
   const relatedIds = row.relatedHypothesisIds as string[];
-  const [{ exps, allResults }, comms, relRows] = await Promise.all([
+  const isAnon = row.isAnonymous === 1;
+  const [{ exps, allResults }, comms, relRows, submitterName] = await Promise.all([
     (async () => {
       const exps = await db.select().from(experiments).where(eq(experiments.hypothesisId, id));
       const expIds = exps.map((e) => e.id);
@@ -34,6 +35,7 @@ async function fetchHypothesisDetail(id: string) {
     readHypothesisDetailChunks(relatedIds, (chunk) =>
       db.select().from(hypotheses).where(inArray(hypotheses.id, chunk)),
     ),
+    getHypothesisSubmitterName(row.submittedBy, isAnon),
   ]);
   const results: Record<string, typeof experimentResults.$inferSelect> = {};
   for (const r of allResults) {
@@ -44,8 +46,6 @@ async function fetchHypothesisDetail(id: string) {
   // updateWinRatesForMatchup on every vote, so a null value means "no votes yet".
   // Avoid the per-view full scan of arena_matchups that the old fallback triggered.
   const winRate = row.winRate;
-
-  const isAnon = row.isAnonymous === 1;
 
   const hypothesis: Hypothesis = {
     id: row.id,
@@ -60,6 +60,7 @@ async function fetchHypothesisDetail(id: string) {
     phase: row.phase as Hypothesis["phase"],
     submittedAt: new Date(row.submittedAt * 1000).toISOString().split("T")[0],
     submittedBy: isAnon ? null : row.submittedBy,
+    submitterName,
     isAnonymous: isAnon,
     arenaElo: row.arenaElo ?? undefined,
     winRate,
