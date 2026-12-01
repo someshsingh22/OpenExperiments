@@ -7,3 +7,4 @@ mcp-server/dist
 *.tsbuildinfo
 mcp-worker/node_modules
 mcp-worker/.wrangler
+mcp-server/src/content.generated.ts
