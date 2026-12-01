@@ -13,6 +13,8 @@ type State = { oauthReqInfo: AuthRequest; csrfToken: string };
 
 export const AUTH_HELP =
   "Your OpenExperiments connection has expired or was revoked — reconnect the OpenExperiments connector in your AI assistant's settings.";
+export const SIGN_IN_HELP =
+  "Call submit_hypothesis or submit_experiment and your AI assistant will open OpenExperiments sign-in — new users can create a free account with Google there. Or connect the OpenExperiments connector with sign-in in your assistant's settings.";
 const TTL = 600;
 const STATE_COOKIE = "__Host-oe_mcp_state";
 const CSRF_COOKIE = "__Host-oe_mcp_csrf";
@@ -77,7 +79,7 @@ app.get("/", (c) =>
   page(
     "OpenExperiments MCP Connector",
     `<p>Remote MCP endpoint (Streamable HTTP): <code>${esc(new URL(c.req.url).origin)}/mcp</code></p>` +
-      "<p>Add it as a custom connector in your AI assistant, then sign in to OpenExperiments and approve.</p>",
+      "<p>Add it as a custom connector in your AI assistant. Exploring works without an account; when you submit, sign in to OpenExperiments (or create a free account with Google) and approve.</p>",
   ),
 );
 app.get("/health", (c) => c.json({ ok: true }));

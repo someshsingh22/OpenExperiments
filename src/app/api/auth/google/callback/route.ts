@@ -5,7 +5,7 @@ import { getRequestContext } from "@cloudflare/next-on-pages";
 import { getDB } from "@/db";
 import { users, sessions } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { decodeSafeReturnTo } from "@/lib/safe-redirect";
+import { decodeSafeReturnTo, postLoginPath } from "@/lib/safe-redirect";
 
 function getCookie(request: Request, name: string): string | null {
   const cookie = request.headers.get("cookie") || "";
@@ -107,14 +107,7 @@ export async function GET(request: Request) {
   const loginReturnTo = getCookie(request, "login_return_to");
   const decodedReturnTo = decodeSafeReturnTo(loginReturnTo);
 
-  let redirectTo: string;
-  if (decodedReturnTo) {
-    redirectTo = `${env.APP_URL}${decodedReturnTo}`;
-  } else if (isNewUser) {
-    redirectTo = `${env.APP_URL}/complete-profile`;
-  } else {
-    redirectTo = env.APP_URL;
-  }
+  const redirectTo = `${env.APP_URL}${postLoginPath(decodedReturnTo, isNewUser)}`;
 
   const headers = new Headers();
   headers.set("Location", redirectTo);

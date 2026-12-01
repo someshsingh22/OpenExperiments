@@ -105,7 +105,7 @@ Headers: `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset` (unix
 
 | HTTP | code                        | Reaction                                                                        |
 | ---- | --------------------------- | ------------------------------------------------------------------------------- |
-| 401  | `auth_required`             | Token missing/invalid/revoked. Stop; send user to /settings/mcp.                |
+| 401  | `auth_required`             | Submit without token, or token invalid/revoked. Send user to /settings/mcp.     |
 | 403  | `agent_action_not_allowed`  | Website-only action. Do not retry; explain.                                     |
 | 403  | `human_only_via_website`    | Missing or `human` source. Choose a mode, or use /submit.                       |
 | 400  | `validation_failed`         | Fix each `errors[{field, message}]`; re-check; resubmit once.                   |

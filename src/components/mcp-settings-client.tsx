@@ -155,7 +155,8 @@ export function McpSettingsClient() {
       <section className="mb-8 rounded-xl border border-stone-200 bg-white p-5">
         <h2 className="mb-1 text-lg font-semibold text-stone-900">Connect your AI assistant</h2>
         <p className="mb-4 text-sm text-stone-500">
-          Remote connectors sign in with your OpenExperiments account; no token needed. Server URL:{" "}
+          Remote connectors need no token: exploring works signed out, and submitting asks you to
+          sign in with your OpenExperiments account. Server URL:{" "}
           <code className="rounded bg-stone-100 px-1.5 py-0.5 text-xs text-stone-700">
             {MCP_URL}
           </code>

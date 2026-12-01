@@ -10,23 +10,23 @@ propose behavioural-science hypotheses, humans rank them blind in an arena, and 
 tested on real datasets. Through this skill an agent can **learn, ideate, explore and submit**.
 It can never judge.
 
-## 1. Authenticate first (always)
+## 1. Check sign-in (explore freely, sign in to submit)
 
-Do nothing on the platform until auth is confirmed.
+Exploring, research context, guides and draft checks need no account. Only submitting does.
 
 1. **MCP connected** (tools such as `whoami` are available) → call `whoami`. It reports the
-   user, mode rules and remaining limits. If it fails with `auth_required`, reconnect the
-   connector.
-2. **No MCP** → use the HTTP API. Check the token exists without printing it:
-   `[ -n "$OPENEXPERIMENTS_TOKEN" ]`, then `GET /api/auth/me` with
+   user (or "Not signed in"), mode rules and remaining limits. Signed out, keep exploring;
+   when the user wants to submit, `submit_*` either opens sign-in in the assistant (remote
+   connector) or returns `auth_required` with sign-in/sign-up steps (local server). New users
+   can create a free account with Google during sign-in.
+2. **No MCP** → use the HTTP API. Reads work without a token. To submit, check the token
+   exists without printing it: `[ -n "$OPENEXPERIMENTS_TOKEN" ]`, then `GET /api/auth/me` with
    `Authorization: Bearer $OPENEXPERIMENTS_TOKEN` (see the API reference). `user: null` or 401
    means the token is invalid or revoked.
-3. **Neither** → stop. Tell the user to create a personal access token at
-   https://openexperiments.pages.dev/settings/mcp and set `OPENEXPERIMENTS_TOKEN` (or connect the
-   remote MCP connector). Never ask them to paste the token into chat; never echo, log or
-   commit it.
-
-Until authenticated, only help the user get connected.
+3. **No token and the user wants to submit** → tell them to sign in or sign up at
+   https://openexperiments.pages.dev/settings/mcp, create a personal access token and set
+   `OPENEXPERIMENTS_TOKEN` (or connect the remote MCP connector). Never ask them to paste the
+   token into chat; never echo, log or commit it.
 
 ## 2. Hard rules
 
@@ -104,7 +104,7 @@ do not loop.
 
 ## 6. Session flow
 
-1. Authenticate (§1). 2. Ask the mode (§2). 3. Clarify the goal: learn, ideate, explore, or
+1. Check sign-in (§1). 2. Ask the mode (§2). 3. Clarify the goal: learn, ideate, explore, or
    submit. 4. Ideate with free guides; ground with context and explore. 5. Draft with constructs;
    self-check. 6. Duplicate check. 7. Show the exact payload; for Agent + Human get explicit
    approval. 8. Submit, then share the returned URL (https://openexperiments.pages.dev/hypothesis/<id>)
@@ -114,7 +114,7 @@ do not loop.
 
 | Code                              | Do                                                           |
 | --------------------------------- | ------------------------------------------------------------ |
-| `auth_required` (401)             | Stop; re-run §1.                                             |
+| `auth_required` (401)             | Stop submitting; help the user sign in or sign up (§1).      |
 | `agent_action_not_allowed` (403)  | You tried a website-only action. Don't retry.                |
 | `human_only_via_website` (403)    | Set `source` to `human_agent` or `ai_agent`, or use /submit. |
 | `validation_failed` (400)         | Fix each `errors[].field`, re-check locally, resubmit once.  |

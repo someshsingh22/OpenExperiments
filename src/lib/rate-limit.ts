@@ -15,7 +15,7 @@ export const RATE_LIMITS = {
   write: { bucket: "write", limit: 30, windowSeconds: 60 },
   // Arena votes are cheap but should not be scriptable at scale.
   vote: { bucket: "vote", limit: 60, windowSeconds: 60 },
-  // Agent (token) policies, keyed by user id. See docs/agent-access.md.
+  // Agent policies, keyed by user id (anonymous reads: by IP). See docs/agent-access.md.
   agent_explore: { bucket: "agent_explore", limit: 30, windowSeconds: 60 * 60 },
   agent_submit_collab: { bucket: "agent_submit_collab", limit: 10, windowSeconds: 24 * 60 * 60 },
   agent_submit_solo: { bucket: "agent_submit_solo", limit: 3, windowSeconds: 24 * 60 * 60 },
@@ -114,14 +114,23 @@ async function hit(
   };
 }
 
+/** IP-keyed limit with quota headers. `ip` defaults to the connecting client. */
+export async function enforceIpRateLimit(
+  request: Request,
+  policy: RateLimitPolicy,
+  ip = clientIp(request),
+  now = Math.floor(Date.now() / 1000),
+): Promise<RateLimitResult> {
+  return hit(await sha256(`${ip}-openexperiments-rl`), policy, now);
+}
+
 /** IP-keyed limit: returns a 429 response when over the limit, otherwise null. */
 export async function enforceRateLimit(
   request: Request,
   policy: RateLimitPolicy,
   now = Math.floor(Date.now() / 1000),
 ): Promise<Response | null> {
-  const ip = await sha256(`${clientIp(request)}-openexperiments-rl`);
-  return (await hit(ip, policy, now)).response;
+  return (await enforceIpRateLimit(request, policy, undefined, now)).response;
 }
 
 /** User-keyed limit for agent (token) requests. */
