@@ -26,7 +26,7 @@ import { GET } from "./route";
 import { hypotheses } from "@/db/schema";
 
 function request(id?: string) {
-  return new Request(`https://openexperiments.ai/api/og/hypothesis${id ? `?id=${id}` : ""}`);
+  return new Request(`https://openexperiments.pages.dev/api/og/hypothesis${id ? `?id=${id}` : ""}`);
 }
 
 describe("hypothesis OG image", () => {
