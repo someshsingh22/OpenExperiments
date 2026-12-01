@@ -23,7 +23,7 @@ describe("agent install links", () => {
   });
 
   it("puts the token only in the stdio target", () => {
-    const targets = installTargets("oe_secret", "https://openexperiments.ai", url);
+    const targets = installTargets("oe_secret", "https://openexperiments.pages.dev", url);
     const withToken = targets.filter((t) => t.copy.includes("oe_secret")).map((t) => t.id);
     expect(withToken).toEqual(["stdio"]);
     expect(JSON.parse(targets.at(-1)!.copy).mcpServers.openexperiments.args).toEqual([

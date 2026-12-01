@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "site": "https://openexperiments.ai",
+  "site": "https://openexperiments.pages.dev",
   "status": "voluntary_site_convention",
   "discovery": {
     "llms": "/llms.txt",

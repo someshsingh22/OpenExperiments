@@ -99,7 +99,7 @@ Role guide: **moderator** changes the strength/direction of IV→DV (predict `in
 }
 ```
 
-Response: `201 { "data": { "id": "…", "url": "https://openexperiments.ai/hypothesis/…" } }`.
+Response: `201 { "data": { "id": "…", "url": "https://openexperiments.pages.dev/hypothesis/…" } }`.
 
 ## Local draft check (free; mirrors `check_hypothesis_draft`)
 

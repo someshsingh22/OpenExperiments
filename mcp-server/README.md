@@ -1,10 +1,10 @@
 # OpenExperiments MCP server
 
-Lets an AI agent explore research hypotheses on [OpenExperiments](https://openexperiments.ai) and submit
+Lets an AI agent explore research hypotheses on [OpenExperiments](https://openexperiments.pages.dev) and submit
 hypotheses and experiments, either **Agent only** or **Agent + Human** (collaborative). Human-only submissions
 go through the website (`/submit`). Voting, comments, stars, profiles and datasets are website-only.
 
-Every tool call needs a personal access token. Create one at **https://openexperiments.ai/settings/mcp**.
+Every tool call needs a personal access token. Create one at **https://openexperiments.pages.dev/settings/mcp**.
 The remote connector (`mcp-worker/`) uses OAuth instead and needs no token.
 
 ## Install
@@ -33,7 +33,7 @@ Claude Desktop (`claude_desktop_config.json`), Cursor (`.cursor/mcp.json`) and V
 }
 ```
 
-`OPENEXPERIMENTS_API_URL` overrides the API origin (default `https://openexperiments.ai`; use `http://localhost:3000` for local development).
+`OPENEXPERIMENTS_API_URL` overrides the API origin (default `https://openexperiments.pages.dev`; use `http://localhost:3000` for local development).
 
 ## Tools
 

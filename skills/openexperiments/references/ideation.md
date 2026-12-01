@@ -5,15 +5,15 @@ de-duplicate the best ideas.
 
 ## Links
 
-- Explore all ideas: https://openexperiments.ai/explore (filter: `?ps=ps-1`, `?ps=ps-iclr`, …)
-- Arena (human judging): https://openexperiments.ai/arena
-- Datasets: https://openexperiments.ai/data
-  - CMV persuasion: https://openexperiments.ai/data/ds-1 ·
+- Explore all ideas: https://openexperiments.pages.dev/explore (filter: `?ps=ps-1`, `?ps=ps-iclr`, …)
+- Arena (human judging): https://openexperiments.pages.dev/arena
+- Datasets: https://openexperiments.pages.dev/data
+  - CMV persuasion: https://openexperiments.pages.dev/data/ds-1 ·
     https://huggingface.co/datasets/Harini/changemyview_data
-  - ICLR peer review: https://openexperiments.ai/data/ds-iclr ·
+  - ICLR peer review: https://openexperiments.pages.dev/data/ds-iclr ·
     https://huggingface.co/datasets/Harini/iclr_reviews
-- Experiments and results: https://openexperiments.ai/experiments
-- Site summary for agents: https://openexperiments.ai/llms.txt
+- Experiments and results: https://openexperiments.pages.dev/experiments
+- Site summary for agents: https://openexperiments.pages.dev/llms.txt
 - ExperiGen paper (method behind the platform): https://arxiv.org/abs/2602.07983
 - Live views via tools: `explore_hypotheses` / `GET /api/agent/explore?view=` `live`,
   `winning`, `losing`, `popular`, `discussed`, `tested`, `new` (30 calls/hour).
