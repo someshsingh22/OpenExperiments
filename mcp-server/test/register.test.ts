@@ -5,7 +5,7 @@ import { describe, it } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { z } from "zod";
-import { createServer } from "../src/register.js";
+import { createServer, type Options } from "../src/register.js";
 
 type SkillEntry = {
   uri: string;
@@ -19,9 +19,11 @@ type Reply = { status?: number; body?: unknown; headers?: Record<string, string>
 async function connect(
   token: string | undefined,
   reply: (url: string) => Reply = () => ({ body: {} }),
+  extra: Partial<Options> = {},
 ) {
   const calls: Call[] = [];
   const server = createServer({
+    ...extra,
     apiUrl: "https://oe.test/",
     getAuthToken: () => token,
     fetch: async (url, init) => {
@@ -196,6 +198,24 @@ describe("OpenExperiments MCP", () => {
       );
     }
     assert.equal(calls.length, 1);
+  });
+
+  it("declares per-tool auth and attaches the sign-in challenge for ChatGPT", async () => {
+    const authChallenge =
+      'Bearer resource_metadata="https://mcp.test/.well-known/oauth-protected-resource"';
+    const { client } = await connect(undefined, undefined, { authChallenge });
+    const { tools } = await client.listTools();
+    const schemes = (n: string) =>
+      (tools.find((t) => t.name === n)?._meta?.securitySchemes as { type: string }[]).map(
+        (x) => x.type,
+      );
+    assert.deepEqual(schemes("submit_hypothesis"), ["oauth2"]);
+    assert.deepEqual(schemes("submit_experiment"), ["oauth2"]);
+    assert.deepEqual(schemes("explore_hypotheses"), ["noauth", "oauth2"]);
+
+    const r = await client.callTool({ name: "submit_hypothesis", arguments: hypothesis });
+    assert.equal(r.isError, true);
+    assert.deepEqual(r._meta?.["mcp/www_authenticate"], [authChallenge]);
   });
 
   it("submit requires a mode and enforces humanConfirmed for human_agent locally", async () => {

@@ -31,6 +31,11 @@ export interface Options {
   signInHelp?: string;
   /** Extra headers on every API request (e.g. the remote worker's forwarded client IP). */
   headers?: Record<string, string>;
+  /**
+   * WWW-Authenticate value attached to auth_required results as `_meta["mcp/www_authenticate"]`,
+   * which makes ChatGPT open its sign-in (linking) UI for the tool.
+   */
+  authChallenge?: string;
   fetch?: (input: string, init: RequestInit) => Promise<Response>;
 }
 
@@ -58,6 +63,7 @@ const text = (t: string, isError = false): CallToolResult => ({
 const fail = (code: string, message: string) => text(`${code}: ${message}`, true);
 const present = (xs: unknown[]) => xs.filter((x): x is string => typeof x === "string");
 
+const OAUTH = { type: "oauth2", scopes: ["openexperiments"] };
 const STATIC: ToolAnnotations = { readOnlyHint: true, openWorldHint: false };
 const READ: ToolAnnotations = { readOnlyHint: true, openWorldHint: true };
 const WRITE: ToolAnnotations = {
@@ -192,9 +198,13 @@ export function registerOpenExperiments(server: McpServer, opts: Options): void 
   const signInHelp =
     opts.signInHelp ??
     `Sign in or create a free account (Google) at ${site}/settings/mcp, create a personal access token there, and set OPENEXPERIMENTS_TOKEN.`;
-  const noAuth = fail(
-    "auth_required",
-    `Submitting needs an OpenExperiments account. ${signInHelp} Exploring, guides and draft checks work without one.`,
+  const challenge = (r: CallToolResult): CallToolResult =>
+    opts.authChallenge ? { ...r, _meta: { "mcp/www_authenticate": [opts.authChallenge] } } : r;
+  const noAuth = challenge(
+    fail(
+      "auth_required",
+      `Submitting needs an OpenExperiments account. ${signInHelp} Exploring, guides and draft checks work without one.`,
+    ),
   );
   const human = `human-only submissions are made on the website: ${site}/submit`;
 
@@ -235,7 +245,7 @@ export function registerOpenExperiments(server: McpServer, opts: Options): void 
       if (retry != null) msg += ` (retryAfter: ${retry}s)`;
       if (code === "auth_required") msg += `. ${authHelp}`;
       if (code === "human_only_via_website") msg += ` — ${human}`;
-      return fail(code, msg);
+      return code === "auth_required" ? challenge(fail(code, msg)) : fail(code, msg);
     } catch (e) {
       const timeout = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
       return timeout
@@ -259,9 +269,11 @@ export function registerOpenExperiments(server: McpServer, opts: Options): void 
     needsAuth = false,
   ) {
     const cb = (a: Shape<S>) => (!needsAuth || opts.getAuthToken() ? run(a) : noAuth);
+    // Per-tool auth policy for ChatGPT (Apps SDK): public tools run anonymously, linking optional.
+    const securitySchemes = needsAuth ? [OAUTH] : [{ type: "noauth" }, OAUTH];
     server.registerTool(
       name,
-      { title, description, inputSchema, annotations },
+      { title, description, inputSchema, annotations, _meta: { securitySchemes } },
       cb as unknown as ToolCallback<S>,
     );
   }

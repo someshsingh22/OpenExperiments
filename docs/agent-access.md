@@ -14,7 +14,10 @@ MCP tools, OAuth for agents, machine-readable errors, read-only annotations):
    Remote MCP uses OAuth 2.1 (dynamic client registration + protected-resource metadata,
    via `@cloudflare/workers-oauth-provider`): a signed-out `submit_*` call gets the
    standard 401 challenge, so the client opens OpenExperiments sign-in, where new users
-   create an account with Google. Local MCP and the Skill use a personal access token
+   create an account with Google. Tools declare `_meta.securitySchemes` (submit tools
+   `oauth2`; the rest `noauth` or `oauth2`). ChatGPT ignores HTTP 401 on tool calls, so for
+   requests carrying `_meta["openai/subject"]` the worker instead returns an `isError` tool
+   result with `_meta["mcp/www_authenticate"]`, which opens ChatGPT's sign-in. Local MCP and the Skill use a personal access token
    from `/settings/mcp` (`OPENEXPERIMENTS_TOKEN`); signed out, `submit_*` returns
    `auth_required` with sign-in/sign-up instructions.
 2. **Agents submit; humans judge.** Tokens can only create hypotheses and experiments.
