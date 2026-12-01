@@ -1,6 +1,7 @@
 import { getSession } from "@/lib/auth";
 import { SITE_CONFIG } from "@/lib/constants";
-import { enforceUserRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
+import { isValidSecret } from "@/lib/mcp-worker-auth";
+import { enforceIpRateLimit, enforceUserRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 
 // Agent (token) access helpers. Contract: docs/agent-access.md.
 
@@ -73,14 +74,45 @@ export const submitLimit = (userId: string, source: AgentSource) =>
     source === "human_agent" ? RATE_LIMITS.agent_submit_collab : RATE_LIMITS.agent_submit_solo,
   );
 
-/** Token-only GET handler wrapper: auth, `agent_explore` bucket, no-store JSON. */
+/**
+ * Client IP for anonymous agent reads. The remote MCP worker calls from Cloudflare's
+ * egress, so it forwards the end client's IP, trusted only with the shared secret.
+ */
+async function anonymousIp(request: Request): Promise<string | undefined> {
+  const forwarded = request.headers.get("x-openexperiments-client-ip")?.trim();
+  if (!forwarded || forwarded.length > 64) return undefined;
+  let secret: string | undefined;
+  try {
+    // Lazy: next-on-pages pulls in `server-only`, which shared importers' tests can't load.
+    const { getRequestContext } = await import("@cloudflare/next-on-pages");
+    secret = getRequestContext().env.MCP_SERVER_SECRET;
+  } catch {
+    return undefined;
+  }
+  return (await isValidSecret(request.headers.get("x-mcp-secret"), secret)) ? forwarded : undefined;
+}
+
+/**
+ * Agent GET handler wrapper: public reads, `agent_explore` bucket, no-store JSON.
+ * Signed-in agents are limited per user; anonymous ones per IP. A token that is
+ * sent but invalid still fails with auth_required so clients know to reconnect.
+ */
 export async function agentRead(
   request: Request,
   run: () => Promise<Response | object>,
 ): Promise<Response> {
-  const user = isBearer(request) ? await getSession(request, { allowBearer: true }) : null;
-  if (!user) return authRequired();
-  const limit = await enforceUserRateLimit(user.id, RATE_LIMITS.agent_explore);
+  let limit;
+  if (isBearer(request)) {
+    const user = await getSession(request, { allowBearer: true });
+    if (!user) return authRequired();
+    limit = await enforceUserRateLimit(user.id, RATE_LIMITS.agent_explore);
+  } else {
+    limit = await enforceIpRateLimit(
+      request,
+      RATE_LIMITS.agent_explore,
+      await anonymousIp(request),
+    );
+  }
   if (limit.response) return limit.response;
   const out = await run();
   if (out instanceof Response) return out;

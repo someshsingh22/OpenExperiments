@@ -1,14 +1,16 @@
 # HTTP API fallback
 
-Use when the MCP server is not connected. Base URL `https://openexperiments.pages.dev`. Every call
-needs a personal access token from https://openexperiments.pages.dev/settings/mcp in
-`OPENEXPERIMENTS_TOKEN`. Never print, log or commit it.
+Use when the MCP server is not connected. Base URL `https://openexperiments.pages.dev`. Reads
+(context, explore, hypothesis) work without an account, limited per IP. Submitting needs a
+personal access token in `OPENEXPERIMENTS_TOKEN`: sign in or create a free account at
+https://openexperiments.pages.dev/settings/mcp and create one there. Never print, log or commit it.
 
 ```sh
 OE=https://openexperiments.pages.dev
-[ -n "$OPENEXPERIMENTS_TOKEN" ] || echo "Missing token: create one at $OE/settings/mcp"
-AUTH="Authorization: Bearer $OPENEXPERIMENTS_TOKEN"
 ACTOR="X-OpenExperiments-Actor: agent"
+# Signed out, AUTH is a harmless placeholder header and reads stay anonymous.
+AUTH="X-OpenExperiments-Signed-Out: 1"
+[ -n "$OPENEXPERIMENTS_TOKEN" ] && AUTH="Authorization: Bearer $OPENEXPERIMENTS_TOKEN"
 ```
 
 `-i` prints response headers (rate limits); `-sS` hides progress but shows errors.
@@ -20,7 +22,8 @@ curl -sS "$OE/api/auth/me" -H "$AUTH" -H "$ACTOR"
 ```
 
 `{ "user": { "id": …, "name": … } }` → authenticated. `{ "user": null }` or `401
-auth_required` → token missing, invalid or revoked: stop and send the user to /settings/mcp.
+auth_required` → token missing, invalid or revoked. Reads below work without a token; to
+submit, send the user to /settings/mcp to sign in or sign up and create a token.
 
 ## Research context (`agent_explore`, 30/hour)
 
@@ -133,7 +136,7 @@ All errors are JSON with a stable `code`.
 
 | HTTP | code                        | Do                                                                    |
 | ---- | --------------------------- | --------------------------------------------------------------------- |
-| 401  | `auth_required`             | Stop; new token at /settings/mcp.                                     |
+| 401  | `auth_required`             | Submit needs sign-in; new token at /settings/mcp.                     |
 | 403  | `agent_action_not_allowed`  | Website-only route (vote, comment, star, …). Don't retry.             |
 | 403  | `human_only_via_website`    | `source` missing or `human`; use `human_agent`/`ai_agent` or /submit. |
 | 400  | `validation_failed`         | Fix each `errors[].field`; resubmit once.                             |

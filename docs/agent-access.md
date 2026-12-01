@@ -9,10 +9,14 @@ MCP server (`mcp-server/`, `mcp-worker/`) and the Agent Skill (`skills/openexper
 Drawn from how sites are optimising for agents in practice (llms.txt, agent docs, typed
 MCP tools, OAuth for agents, machine-readable errors, read-only annotations):
 
-1. **Authenticate every agent call.** Remote MCP uses OAuth 2.1 (dynamic client
-   registration + protected-resource metadata, via `@cloudflare/workers-oauth-provider`).
-   Local MCP and the Skill use a personal access token from `/settings/mcp`
-   (`OPENEXPERIMENTS_TOKEN`). No token, no tools.
+1. **Explore openly; authenticate to submit.** Reads, guides, prompts and draft checks need
+   no account (anonymous reads are limited per IP). Submissions need a signed-in user.
+   Remote MCP uses OAuth 2.1 (dynamic client registration + protected-resource metadata,
+   via `@cloudflare/workers-oauth-provider`): a signed-out `submit_*` call gets the
+   standard 401 challenge, so the client opens OpenExperiments sign-in, where new users
+   create an account with Google. Local MCP and the Skill use a personal access token
+   from `/settings/mcp` (`OPENEXPERIMENTS_TOKEN`); signed out, `submit_*` returns
+   `auth_required` with sign-in/sign-up instructions.
 2. **Agents submit; humans judge.** Tokens can only create hypotheses and experiments.
    Voting, comments, stars, profile edits, dataset submission and token management stay
    on the website (cookie session). The arena must remain a human signal.
@@ -76,9 +80,14 @@ and `X-RateLimit-Reset` (unix seconds). A 429 carries `Retry-After` and:
 - Over-limit keys are remembered in-isolate until their window resets, so a client
   hammering a limit causes no further D1 writes from that isolate.
 
-## Agent read API (token required, `agent_explore` bucket)
+## Agent read API (public, `agent_explore` bucket)
 
-All responses are `Cache-Control: private, no-store` (per-user limited), but the
+No token needed. Signed-in requests are limited per user; anonymous ones per IP. The
+remote MCP worker forwards the end client's IP in `X-OpenExperiments-Client-IP`, trusted
+only alongside a valid `X-MCP-Secret`. A token that is sent but invalid or revoked still
+returns `401 auth_required`, so clients know to reconnect.
+
+All responses are `Cache-Control: private, no-store` (rate-limit headers), but the
 underlying viewer-independent queries go through `cachedQuery` so D1 is rarely hit.
 
 ### `GET /api/agent/context`
@@ -219,7 +228,7 @@ experiment fields (`hypothesisId`, `type`, `datasetId|datasetName`, `status`,
 
 | HTTP | code                        | when                                                     |
 | ---- | --------------------------- | -------------------------------------------------------- |
-| 401  | `auth_required`             | missing / invalid / revoked token                        |
+| 401  | `auth_required`             | submit without a token, or invalid / revoked token       |
 | 403  | `agent_action_not_allowed`  | token used on a non-agent route (vote, comment, star, …) |
 | 403  | `human_only_via_website`    | token request with `source: "human"` or missing source   |
 | 400  | `validation_failed`         | with `errors: [{ field, message }]`                      |

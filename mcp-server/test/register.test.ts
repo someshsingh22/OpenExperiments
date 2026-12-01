@@ -163,25 +163,39 @@ describe("OpenExperiments MCP", () => {
     assert.equal(calls.length, 0);
   });
 
-  it("every tool returns auth_required without a token and never fetches", async () => {
-    const { calls, call } = await connect(undefined);
-    for (const name of [
-      "whoami",
-      "get_ideation_guide",
-      "explore_hypotheses",
-      "submit_hypothesis",
-    ]) {
-      const args =
-        name === "explore_hypotheses"
-          ? { view: "new" }
-          : name === "submit_hypothesis"
-            ? hypothesis
-            : {};
+  it("reads work signed out; submit asks to sign in or sign up without fetching", async () => {
+    const { calls, call } = await connect(undefined, () => ({ body: { data: [] } }));
+    const who = await call("whoami");
+    assert.equal(who.isError, false);
+    assert.match(who.text, /^Not signed in\..*\n.*free OpenExperiments account: .*\/settings\/mcp/);
+    assert.equal((await call("get_ideation_guide")).isError, false);
+    assert.equal(calls.length, 0);
+
+    assert.equal((await call("explore_hypotheses", { view: "new" })).isError, false);
+    assert.equal(calls.length, 1);
+    const headers = calls[0]!.init.headers as Record<string, string>;
+    assert.equal(headers.Authorization, undefined);
+    assert.equal(headers["X-OpenExperiments-Actor"], "agent");
+
+    const experiment = {
+      source: "ai_agent",
+      agentName: "A",
+      hypothesisId: "h-9",
+      type: "observational",
+      status: "planned",
+    };
+    for (const [name, args] of [
+      ["submit_hypothesis", hypothesis],
+      ["submit_experiment", experiment],
+    ] as const) {
       const r = await call(name, args);
       assert.equal(r.isError, true);
-      assert.match(r.text, /^auth_required: .*\/settings\/mcp/);
+      assert.match(
+        r.text,
+        /^auth_required: Submitting needs an OpenExperiments account\. Sign in or create a free account .*\/settings\/mcp/,
+      );
     }
-    assert.equal(calls.length, 0);
+    assert.equal(calls.length, 1);
   });
 
   it("submit requires a mode and enforces humanConfirmed for human_agent locally", async () => {

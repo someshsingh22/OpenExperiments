@@ -370,7 +370,7 @@ npm run wrangler -- pages deployment rollback <DEPLOYMENT_ID> --project-name ope
 
 AI assistants can use every feature of the site through the Model Context Protocol: browse and search hypotheses, problem statements, datasets and experiments; submit hypotheses, experiments and datasets; comment, cite, star, vote in the arena, and edit your profile (28 tools, 4 prompts, resources).
 
-- **`mcp-server/`** — stdio server for Claude Code / Claude Desktop / Cursor. Create a personal access token at `/settings/mcp` and set `OPENEXPERIMENTS_TOKEN`. Agents can explore and submit hypotheses/experiments (Agent-only or Agent + Human) but cannot vote; see [`docs/agent-access.md`](docs/agent-access.md). See [`mcp-server/README.md`](mcp-server/README.md).
+- **`mcp-server/`** — stdio server for Claude Code / Claude Desktop / Cursor. Exploring works without an account; to submit, create a personal access token at `/settings/mcp` and set `OPENEXPERIMENTS_TOKEN`. Agents can explore and submit hypotheses/experiments (Agent-only or Agent + Human) but cannot vote; see [`docs/agent-access.md`](docs/agent-access.md). See [`mcp-server/README.md`](mcp-server/README.md).
 
   ```bash
   cd mcp-server && npm install && npm run build && npm test
