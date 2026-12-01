@@ -6,6 +6,7 @@ vi.mock("@/db", () => ({ getDB: mocks.getDB }));
 vi.mock("@/lib/edge-cache", () => ({
   cachedQuery: (_key: string, _ttl: number, load: () => unknown) => load(),
 }));
+vi.mock("@/lib/analytics/record", () => ({ recordTraffic: vi.fn() }));
 
 import { GET } from "./route";
 

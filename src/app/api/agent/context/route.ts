@@ -5,6 +5,7 @@ import { datasetProblemStatements, datasets, problemStatements } from "@/db/sche
 import { agentRead } from "@/lib/agent";
 import { SITE_CONFIG } from "@/lib/constants";
 import { cachedQuery } from "@/lib/edge-cache";
+import { withTraffic } from "@/lib/analytics/with-traffic";
 
 async function loadContext() {
   const db = getDB();
@@ -46,6 +47,6 @@ async function loadContext() {
   };
 }
 
-export function GET(request: Request) {
-  return agentRead(request, () => cachedQuery("agent:context", 300, loadContext));
-}
+export const GET = withTraffic((request: Request) =>
+  agentRead(request, () => cachedQuery("agent:context", 300, loadContext)),
+);

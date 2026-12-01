@@ -23,5 +23,8 @@ export const config = {
     "/api/experiments",
     "/api/experiments/:id",
     "/api/problem-statements",
+    "/api/agent/context",
+    "/api/agent/explore",
+    "/api/agent/hypotheses/:id",
   ],
 };

@@ -15,6 +15,9 @@ export const ANALYTICS_PATHS = [
   "/api/experiments",
   "/api/experiments/:id",
   "/api/problem-statements",
+  "/api/agent/context",
+  "/api/agent/explore",
+  "/api/agent/hypotheses/:id",
 ] as const;
 
 type Actor = "agent_declared" | "ai_bot_likely" | "other_bot_likely" | "human_likely" | "unknown";

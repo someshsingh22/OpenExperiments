@@ -5,6 +5,7 @@ import { experimentResults, experiments, hypotheses, users } from "@/db/schema";
 import { desc, eq, inArray, sql } from "drizzle-orm";
 import { agentError, agentRead, hypothesisUrl, truncate } from "@/lib/agent";
 import { cachedQuery } from "@/lib/edge-cache";
+import { withTraffic } from "@/lib/analytics/with-traffic";
 
 async function loadHypothesis(id: string) {
   const db = getDB();
@@ -83,10 +84,11 @@ async function loadHypothesis(id: string) {
   };
 }
 
-export function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  return agentRead(request, async () => {
-    const { id } = await params;
-    const found = await cachedQuery(`agent:hypothesis:${id}`, 60, () => loadHypothesis(id));
-    return found ?? agentError(404, "not_found", "Hypothesis not found");
-  });
-}
+export const GET = withTraffic(
+  (request: Request, { params }: { params: Promise<{ id: string }> }) =>
+    agentRead(request, async () => {
+      const { id } = await params;
+      const found = await cachedQuery(`agent:hypothesis:${id}`, 60, () => loadHypothesis(id));
+      return found ?? agentError(404, "not_found", "Hypothesis not found");
+    }),
+);

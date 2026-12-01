@@ -171,6 +171,7 @@ describe("request counting and sampling", () => {
     ["/explore?_rsc=123", {}, "GET", "rsc"],
     ["/explore", {}, "HEAD", "head"],
     ["/api/hypotheses", {}, "GET", "api"],
+    ["/api/agent/hypotheses/h-1", {}, "GET", "api"],
   ])("separates navigation from %s %s", (path, headers, method, kind) => {
     expect(trafficPoint(request(path, headers, method))?.blobs[1]).toBe(kind);
   });
