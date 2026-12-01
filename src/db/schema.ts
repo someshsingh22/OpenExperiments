@@ -131,6 +131,37 @@ export const hypotheses = sqliteTable(
   ],
 );
 
+// One row per Zenodo version of a hypothesis snapshot. Rows are never deleted:
+// a published DOI is permanent. `status` drives a resumable mint state machine.
+export const hypothesisDois = sqliteTable(
+  "hypothesis_dois",
+  {
+    id: text("id").primaryKey(),
+    hypothesisId: text("hypothesis_id")
+      .notNull()
+      .references(() => hypotheses.id),
+    version: integer("version").notNull(),
+    status: text("status").notNull(), // "pending" | "published" | "failed"
+    requestedBy: text("requested_by")
+      .notNull()
+      .references(() => users.id),
+    snapshot: text("snapshot").notNull(), // JSON HypothesisSnapshot frozen at request time
+    depositionId: integer("deposition_id"),
+    doi: text("doi"), // reserved while pending, registered once published
+    conceptDoi: text("concept_doi"),
+    recordUrl: text("record_url"),
+    attempts: integer("attempts").notNull().default(0),
+    lastError: text("last_error"),
+    lockedUntil: integer("locked_until"),
+    createdAt: integer("created_at").notNull(),
+    updatedAt: integer("updated_at").notNull(),
+    publishedAt: integer("published_at"),
+  },
+  (table) => [
+    uniqueIndex("idx_hypothesis_dois_hypothesis_version").on(table.hypothesisId, table.version),
+  ],
+);
+
 export const problemStatements = sqliteTable(
   "problem_statements",
   {

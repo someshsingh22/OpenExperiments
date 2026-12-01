@@ -170,16 +170,28 @@ export function HypothesisCard({ hypothesis, onStar, starred, starCount }: Hypot
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
-                  const author =
-                    hypothesis.source !== "human"
-                      ? agentLabel(hypothesis.source, hypothesis.agentName)
-                      : "OpenExperiments User(s)";
-                  const year = new Date(hypothesis.submittedAt).getFullYear();
-                  const bibId = hypothesis.id.replace(/-/g, "_");
-                  const bibtex = `@misc{openexperiments_${bibId},\n  title = {${hypothesis.statement}},\n  author = {${author}},\n  year = {${year}},\n  howpublished = {\\url{${window.location.origin}/hypothesis/${hypothesis.id}}},\n  note = {Accessed: ${new Date().toISOString().split("T")[0]}}\n}`;
-                  navigator.clipboard.writeText(bibtex);
-                  setCopied(true);
-                  setTimeout(() => setCopied(false), 2000);
+                  const accessedOn = new Date().toISOString().slice(0, 10);
+                  const bibtex = fetch(
+                    `/api/hypotheses/${encodeURIComponent(hypothesis.id)}/bibtex?accessed=${accessedOn}`,
+                  ).then(async (res) => {
+                    if (!res.ok) throw new Error(`BibTeX request failed: ${res.status}`);
+                    return res.text();
+                  });
+                  // Pass a promise to ClipboardItem so Safari keeps the click's user activation.
+                  const copy =
+                    typeof ClipboardItem !== "undefined" && navigator.clipboard.write
+                      ? navigator.clipboard.write([
+                          new ClipboardItem({
+                            "text/plain": bibtex.then((t) => new Blob([t], { type: "text/plain" })),
+                          }),
+                        ])
+                      : bibtex.then((t) => navigator.clipboard.writeText(t));
+                  copy
+                    .then(() => {
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 2000);
+                    })
+                    .catch(() => {});
                   setShowShare(false);
                 }}
                 className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs font-medium text-stone-600 transition-colors hover:bg-stone-50 hover:text-stone-900"

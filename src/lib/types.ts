@@ -1,3 +1,4 @@
+import type { DoiCitation } from "@/lib/citation";
 import type { OsfCharacterization } from "@/lib/osf";
 
 export type HypothesisStatus = "proposed" | "arena_ranked" | "data_tested" | "field_validated";
@@ -58,12 +59,35 @@ export interface Hypothesis {
   effectSize?: number;
   isAnonymous?: boolean;
   submittedBy?: string | null;
+  submitterName?: string | null;
   winRate?: number | null;
   commentCount: number;
   experimentCount?: number;
   citationDois: string[];
   relatedHypothesisIds: string[];
   constructs?: HypothesisConstructs;
+}
+
+/** A published Zenodo version of a hypothesis snapshot. */
+export interface HypothesisDoiVersion {
+  citation: DoiCitation;
+  conceptDoi: string | null;
+  recordUrl: string | null;
+}
+
+/** The author's unfinished registration; only ever shown to the author. */
+export interface HypothesisDoiPending {
+  version: number;
+  status: "pending" | "failed";
+  reservedDoi: string | null;
+  lastError: string | null;
+}
+
+export interface HypothesisDoiStatus {
+  versions: HypothesisDoiVersion[];
+  pending: HypothesisDoiPending | null;
+  /** True when the viewer is the author and DOI registration is configured. */
+  canRegister: boolean;
 }
 
 export interface ArenaMatchup {
