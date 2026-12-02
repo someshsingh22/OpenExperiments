@@ -40,7 +40,7 @@ function ArenaCard({
 
   return (
     <div className="flex flex-col rounded-lg border border-stone-200 bg-white transition-all duration-300 hover:border-stone-300 hover:shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
-      <Link href={`/hypothesis/${hypothesis.id}`} className="block p-5">
+      <Link href={`/hypothesis/${hypothesis.id}?from=arena`} className="block p-5">
         <span className="mb-2 block text-xs font-medium tracking-wider text-stone-600 uppercase">
           {label}
         </span>
@@ -682,7 +682,7 @@ export default function ArenaPage() {
                   </td>
                   <td className="max-w-md px-3 py-2.5 align-top text-[13px] text-stone-700">
                     <Link
-                      href={`/hypothesis/${h.id}`}
+                      href={`/hypothesis/${h.id}?from=arena`}
                       className="block transition-colors hover:text-stone-900 hover:underline"
                     >
                       {h.statement}

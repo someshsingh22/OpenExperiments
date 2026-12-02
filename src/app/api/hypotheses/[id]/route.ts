@@ -7,6 +7,7 @@ import { eq, inArray } from "drizzle-orm";
 import { readHypothesisDetailChunks } from "@/lib/hypothesis-detail-chunks";
 import { enforceRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 import { rejectBearer } from "@/lib/agent";
+import { loadAuthorAccounts, publicAuthors } from "@/lib/authors";
 
 export const GET = withTraffic(getHypothesis);
 
@@ -30,6 +31,10 @@ async function getHypothesis(request: Request, { params }: { params: Promise<{ i
       return { exps, allResults };
     })(),
     db.select().from(comments).where(eq(comments.hypothesisId, id)),
+  ]);
+  const authorAccounts = await loadAuthorAccounts(db, [
+    hypothesis.authors,
+    ...exps.map((e) => e.authors),
   ]);
   const results: Record<string, typeof experimentResults.$inferSelect> = {};
   for (const r of allResults) {
@@ -58,6 +63,8 @@ async function getHypothesis(request: Request, { params }: { params: Promise<{ i
         rationale: hypothesis.rationale,
         source: hypothesis.source,
         agentName: hypothesis.agentName,
+        agentModel: hypothesis.agentModel,
+        authors: publicAuthors(hypothesis.authors, authorAccounts),
         domain: hypothesis.domains,
         problemStatement: hypothesis.problemStatement,
         status: hypothesis.status,
@@ -86,6 +93,8 @@ async function getHypothesis(request: Request, { params }: { params: Promise<{ i
           ? new Date(e.completedAt * 1000).toISOString().split("T")[0]
           : undefined,
         osfLink: e.osfLink,
+        registrationDoi: e.registrationDoi,
+        authors: publicAuthors(e.authors, authorAccounts),
         results: results[e.id]
           ? {
               pValue: results[e.id].pValue,

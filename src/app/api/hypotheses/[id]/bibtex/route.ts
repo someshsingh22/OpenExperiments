@@ -18,8 +18,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       statement: hypotheses.statement,
       source: hypotheses.source,
       agentName: hypotheses.agentName,
+      agentModel: hypotheses.agentModel,
+      authors: hypotheses.authors,
       isAnonymous: hypotheses.isAnonymous,
-      phase: hypotheses.phase,
       submittedAt: hypotheses.submittedAt,
       submitterName: users.name,
     })
@@ -40,8 +41,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       statement: row.statement,
       source: row.source as Source,
       agentName: row.agentName,
+      agentModel: row.agentModel,
+      authors: row.authors,
       isAnonymous,
-      phase: row.phase === "completed" ? "completed" : "live",
       submittedAt: new Date(row.submittedAt * 1000).toISOString(),
       // Viewer-independent: this response is publicly cached.
       submitterName: isAnonymous ? null : row.submitterName,

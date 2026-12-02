@@ -18,6 +18,16 @@ const output = resolve(values.output);
 const read = (path) => readFileSync(resolve(sourceRoot, path), "utf8");
 const quote = (value) => `'${String(value).replaceAll("'", "''")}'`;
 const sha256 = (text) => createHash("sha256").update(text).digest("hex");
+// Humans are authors; the agent is credited as a contributor (agent_name/agent_model).
+// The ExperiGen paper is cited because it generated them. Keep in sync with
+// hypothesis-citations.sql.
+// Emails link authors to their profile once they have an account, else to mailto:.
+const AUTHORS = JSON.stringify([
+  { name: "Somesh Singh", family: "Singh", given: "Somesh", email: "singhksomesh@gmail.com" },
+  { name: "S I Harini", email: "harini@adobe.com" },
+]);
+const AGENT_MODEL = "Claude Sonnet 5.5";
+const CITATIONS = JSON.stringify(["10.48550/arXiv.2602.07983"]);
 const catalog = JSON.parse(
   readFileSync(resolve(root, "src/lib/data/research-catalog.json"), "utf8"),
 );
@@ -137,6 +147,9 @@ const studies = entries.map((entry) => {
     statement,
     osfLink: `https://osf.io/${entry.osfId}/`,
     access: publiclyVerified ? "public_verified" : entry.access,
+    // OSF mints a registration DOI only once the registration is public. It
+    // identifies the study, so it is stored on the experiment.
+    registrationDoi: publiclyVerified ? `10.17605/OSF.IO/${entry.osfId.toUpperCase()}` : null,
     accessNote,
     rationale: `${study.Metadata.Description}\n\n${researchQuestions}\n\n${accessNote}\n\n${prospectiveNote}\n\n${kindNote}`,
     methodology: [
@@ -173,8 +186,8 @@ for (const study of studies) {
       ? "CMV post-registration collection"
       : "ICLR 2027 rating-improvement collection";
   lines.push(
-    `INSERT INTO hypotheses (id, statement, rationale, source, agent_name, domains, problem_statement, status, phase, submitted_at, citation_dois, related_hypothesis_ids, created_at, updated_at) VALUES (${quote(hypothesisId)}, ${quote(study.statement)}, ${quote(study.rationale)}, 'ai_agent', 'ExperiGen', '["persuasion"]', ${quote(problem.question)}, 'proposed', 'live', ${timestamp}, '[]', '[]', ${timestamp}, ${timestamp}) ON CONFLICT(id) DO NOTHING;`,
-    `INSERT INTO experiments (id, hypothesis_id, problem_statement_id, type, status, dataset_name, methodology, analysis_plan, started_at, osf_link, created_at, updated_at) VALUES (${quote(experimentId)}, ${quote(hypothesisId)}, ${quote(problem.id)}, 'pre_registered', 'running', ${quote(datasetName)}, ${quote(study.methodology)}, ${quote(study.analysisPlan)}, ${timestamp}, ${quote(study.osfLink)}, ${timestamp}, ${timestamp}) ON CONFLICT(id) DO NOTHING;`,
+    `INSERT INTO hypotheses (id, statement, rationale, source, agent_name, agent_model, domains, problem_statement, status, phase, submitted_at, citation_dois, authors, related_hypothesis_ids, created_at, updated_at) VALUES (${quote(hypothesisId)}, ${quote(study.statement)}, ${quote(study.rationale)}, 'ai_agent', 'ExperiGen', ${quote(AGENT_MODEL)}, '["persuasion"]', ${quote(problem.question)}, 'proposed', 'live', ${timestamp}, ${quote(CITATIONS)}, ${quote(AUTHORS)}, '[]', ${timestamp}, ${timestamp}) ON CONFLICT(id) DO NOTHING;`,
+    `INSERT INTO experiments (id, hypothesis_id, problem_statement_id, type, status, dataset_name, methodology, analysis_plan, started_at, osf_link, registration_doi, authors, created_at, updated_at) VALUES (${quote(experimentId)}, ${quote(hypothesisId)}, ${quote(problem.id)}, 'pre_registered', 'running', ${quote(datasetName)}, ${quote(study.methodology)}, ${quote(study.analysisPlan)}, ${timestamp}, ${quote(study.osfLink)}, ${study.registrationDoi ? quote(study.registrationDoi) : "NULL"}, ${quote(AUTHORS)}, ${timestamp}, ${timestamp}) ON CONFLICT(id) DO NOTHING;`,
     `INSERT INTO experiment_versions (id, experiment_id, version, status, methodology, analysis_plan, osf_link, change_summary, created_at) VALUES (${quote(`${experimentId}-v1`)}, ${quote(experimentId)}, 1, 'running', ${quote(study.methodology)}, ${quote(study.analysisPlan)}, ${quote(study.osfLink)}, 'Imported active preregistered study per team confirmation; no results imported.', ${timestamp}) ON CONFLICT(id) DO NOTHING;`,
   );
   activation.push(

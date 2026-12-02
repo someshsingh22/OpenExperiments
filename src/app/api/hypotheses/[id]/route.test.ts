@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { hypotheses, experiments, experimentResults, comments } from "@/db/schema";
+import { hypotheses, experiments, experimentResults, comments, users } from "@/db/schema";
 import { GET } from "./route";
 import type { SQL } from "drizzle-orm";
 import { SQLiteSyncDialect } from "drizzle-orm/sqlite-core";
@@ -34,6 +34,8 @@ const hypothesis = {
   pValue: null,
   effectSize: null,
   citationDois: [],
+  agentModel: "Model X",
+  authors: [{ name: "Ada Lovelace", family: "Lovelace", given: "Ada" }],
   relatedHypothesisIds: [],
 };
 const experiment = {
@@ -46,6 +48,8 @@ const experiment = {
   startedAt: 0,
   completedAt: null,
   osfLink: null,
+  registrationDoi: "10.17605/OSF.IO/ABCDE",
+  authors: [],
 };
 const result = {
   experimentId: "e-1",
@@ -166,6 +170,8 @@ describe("hypothesis detail GET", () => {
         effectSize: null,
         commentCount: 1,
         citationDois: [],
+        agentModel: "Model X",
+        authors: [{ name: "Ada Lovelace", family: "Lovelace", given: "Ada" }],
         relatedHypothesisIds: [],
       },
       experiments: [
@@ -178,6 +184,8 @@ describe("hypothesis detail GET", () => {
           methodology: null,
           startedAt: "1970-01-01",
           osfLink: null,
+          registrationDoi: "10.17605/OSF.IO/ABCDE",
+          authors: [],
           results: {
             pValue: 0.01,
             effectSize: 0.2,
@@ -230,6 +238,28 @@ describe("hypothesis detail GET", () => {
     expect(body.experiments[0]).not.toHaveProperty("results");
     expect(body.experiments[1]).toHaveProperty("results.summary", "Summary");
     expect(mocks.select).toHaveBeenCalledTimes(4);
+  });
+
+  it("links account holders to their profile and keeps mailto emails only for others", async () => {
+    const stored = [
+      { name: "Ada Lovelace", email: "Ada@Example.com" },
+      { name: "Grace Hopper", email: "grace@example.com" },
+      { name: "No Email" },
+    ];
+    rows.set(hypotheses, Promise.resolve([{ ...hypothesis, authors: stored }]));
+    rows.set(experiments, Promise.resolve([{ ...experiment, authors: stored.slice(0, 1) }]));
+    rows.set(users, Promise.resolve([{ id: "user-ada", email: "ada@example.com" }]));
+    const body = (await (await get()).json()) as {
+      data: { authors: unknown };
+      experiments: { authors: unknown }[];
+    };
+    expect(body.data.authors).toEqual([
+      { name: "Ada Lovelace", userId: "user-ada" },
+      { name: "Grace Hopper", email: "grace@example.com" },
+      { name: "No Email" },
+    ]);
+    expect(body.experiments[0].authors).toEqual([{ name: "Ada Lovelace", userId: "user-ada" }]);
+    expect(started.filter((table) => table === users)).toHaveLength(1);
   });
 
   it("returns all experiments and results above D1's 100-parameter limit", async () => {

@@ -7,6 +7,7 @@ import { HypothesisDetailContent } from "@/components/hypothesis-detail-content"
 import { cachedQuery } from "@/lib/edge-cache";
 import { getHypothesisDetailRow, getHypothesisSubmitterName } from "@/lib/hypothesis-detail-row";
 import { readHypothesisDetailChunks } from "@/lib/hypothesis-detail-chunks";
+import { loadAuthorAccounts, publicAuthors } from "@/lib/authors";
 import type { Hypothesis, Experiment, Comment, Source } from "@/lib/types";
 import { notFound } from "next/navigation";
 
@@ -37,6 +38,7 @@ async function fetchHypothesisDetail(id: string) {
     ),
     getHypothesisSubmitterName(row.submittedBy, isAnon),
   ]);
+  const authorAccounts = await loadAuthorAccounts(db, [row.authors, ...exps.map((e) => e.authors)]);
   const results: Record<string, typeof experimentResults.$inferSelect> = {};
   for (const r of allResults) {
     results[r.experimentId] = r;
@@ -53,6 +55,8 @@ async function fetchHypothesisDetail(id: string) {
     rationale: row.rationale,
     source: row.source as Source,
     agentName: row.agentName ?? undefined,
+    agentModel: row.agentModel ?? undefined,
+    authors: publicAuthors(row.authors, authorAccounts),
     constructs: row.constructs ?? undefined,
     domain: row.domains as string[],
     problemStatement: row.problemStatement,
@@ -85,6 +89,8 @@ async function fetchHypothesisDetail(id: string) {
       ? new Date(e.completedAt * 1000).toISOString().split("T")[0]
       : undefined,
     osfLink: e.osfLink ?? undefined,
+    registrationDoi: e.registrationDoi ?? undefined,
+    authors: publicAuthors(e.authors, authorAccounts),
     version: e.version ?? 1,
     results: results[e.id]
       ? {
@@ -146,15 +152,21 @@ async function fetchHypothesisDetail(id: string) {
 
 export default async function HypothesisDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams?: Promise<{ from?: string | string[] }>;
 }) {
-  const { id } = await params;
+  const [{ id }, query] = await Promise.all([params, searchParams]);
   const data = await getHypothesisDetail(id);
 
   if (!data) {
     notFound();
   }
+
+  // Arena voters judge ideas blind, so a live hypothesis opened from a matchup
+  // masks its authors and agent. Everywhere else they are public.
+  const blind = query?.from === "arena" && data.hypothesis.phase !== "completed";
 
   return (
     <HypothesisDetailContent
@@ -162,6 +174,7 @@ export default async function HypothesisDetailPage({
       experiments={data.experiments}
       comments={data.comments}
       related={data.related}
+      blind={blind}
     />
   );
 }

@@ -9,7 +9,7 @@ import {
 } from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
 import type { OsfCharacterization } from "@/lib/osf";
-import type { HypothesisConstructs } from "@/lib/types";
+import type { CitationAuthor, HypothesisConstructs } from "@/lib/types";
 
 // -- Phase B tables (defined now for FK references) --
 
@@ -114,6 +114,13 @@ export const hypotheses = sqliteTable(
       .notNull()
       .$type<string[]>(),
     constructs: text("constructs", { mode: "json" }).$type<HypothesisConstructs>(),
+    // Model behind agentName, e.g. "Claude Sonnet 5.5". Agents are credited in a note, never as authors.
+    agentModel: text("agent_model"),
+    // Human authors in citation order; emails are resolved to profiles at read time (src/lib/authors.ts).
+    authors: text("authors", { mode: "json" })
+      .notNull()
+      .default(sql`'[]'`)
+      .$type<CitationAuthor[]>(),
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
   },
@@ -249,6 +256,12 @@ export const experiments = sqliteTable(
     startedAt: integer("started_at").notNull(),
     completedAt: integer("completed_at"),
     osfLink: text("osf_link"),
+    // DOI of the OSF registration at osfLink; cleared whenever osfLink changes.
+    registrationDoi: text("registration_doi"),
+    authors: text("authors", { mode: "json" })
+      .notNull()
+      .default(sql`'[]'`)
+      .$type<CitationAuthor[]>(),
     submittedBy: text("submitted_by").references(() => users.id),
     source: text("source"), // "human" | "human_agent" | "ai_agent"; null = legacy/human
     agentName: text("agent_name"),

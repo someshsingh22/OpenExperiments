@@ -23,6 +23,7 @@ import { createLatestRequest } from "@/components/experiment-ui-requests";
 import type { Experiment, ExperimentVersion, Domain } from "@/lib/types";
 import { formatDate, formatPValue } from "@/lib/format";
 import { ResearchPlanText } from "@/components/research-plan-text";
+import { AuthorList } from "@/components/author-list";
 
 const EXP_TYPE_LABELS: Record<string, { label: string; cls: string }> = {
   observational: { label: "Observational", cls: "bg-stone-100 text-stone-600" },
@@ -388,6 +389,11 @@ export default function ExperimentDetailPage() {
               {experiment.submitter.name || "Anonymous"}
             </span>
           )}
+          <AuthorList
+            authors={experiment.authors}
+            className="flex items-center gap-1.5"
+            iconClassName="h-3.5 w-3.5"
+          />
         </div>
 
         <div className="mt-4 flex flex-wrap gap-3">

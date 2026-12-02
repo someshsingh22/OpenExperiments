@@ -63,6 +63,20 @@ In particular, ICLR's `label=changed` includes decreases and is not the planned
 confirmatory `improved` outcome. Neither HF card specifies a dataset-wide license;
 source content remains subject to applicable OpenReview, ICLR, or Reddit terms.
 
+DOIs identify objects, never stages, and are never changed once set. A
+hypothesis's own concept DOI is minted on Zenodo (`hypothesis_dois`); ideas
+without one are cited by URL. OSF registration DOIs (`10.17605/OSF.IO/<GUID>`)
+identify the testing study and live on `experiments.registration_doi`; OSF mints
+them only once a registration is public. `hypotheses.authors` and
+`experiments.authors` list humans only, each with an `email`; `src/lib/authors.ts`
+matches emails to accounts at read time, so APIs/pages return `userId` (profile
+link) for account holders and the email (mailto:) only for non-users. Never
+return stored author lists unresolved. Agents are credited as contributors via
+`agent_name`/`agent_model`, never as authors. Authors and agent are public
+everywhere except the Arena blind view (`?from=arena` while not completed).
+Run `scripts/hypothesis-citations.sql` (idempotent) after migration
+`0013_citation_authors` to backfill the launch catalog.
+
 ## Topics & Personalization
 
 The `topics` array in `research-catalog.json` is the controlled interest
