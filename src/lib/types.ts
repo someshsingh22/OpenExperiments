@@ -102,16 +102,6 @@ export interface HypothesisDoiStatus {
   canRegister: boolean;
 }
 
-export interface ArenaMatchup {
-  id: string;
-  hypothesisA: string;
-  hypothesisB: string;
-  totalVotes: number;
-  votesA: number;
-  votesB: number;
-  votesTie: number;
-}
-
 export interface Experiment {
   id: string;
   hypothesisId: string;
