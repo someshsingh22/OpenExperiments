@@ -28,9 +28,17 @@ interface HypothesisCardProps {
   onStar?: (id: string) => void;
   starred?: boolean;
   starCount?: number;
+  // Why a personalized feed surfaced this card, e.g. "Because you follow Humor".
+  reason?: string;
 }
 
-export function HypothesisCard({ hypothesis, onStar, starred, starCount }: HypothesisCardProps) {
+export function HypothesisCard({
+  hypothesis,
+  onStar,
+  starred,
+  starCount,
+  reason,
+}: HypothesisCardProps) {
   const revealed = isRevealed(hypothesis);
   const [showShare, setShowShare] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -53,6 +61,7 @@ export function HypothesisCard({ hypothesis, onStar, starred, starCount }: Hypot
   return (
     <div className="group relative rounded-lg border border-stone-200 bg-white p-4 transition-all duration-300 hover:-translate-y-1 hover:border-stone-300 hover:shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
       <Link href={`/hypothesis/${hypothesis.id}`} className="block">
+        {reason && <p className="mb-2 text-xs font-medium text-stone-500">{reason}</p>}
         <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
           <EvidenceBadge status={hypothesis.status} phase={hypothesis.phase} size="sm" />
           {hypothesis.domain.map((d) => (

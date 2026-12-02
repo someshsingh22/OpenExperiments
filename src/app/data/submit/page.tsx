@@ -9,14 +9,13 @@ import { submitDataset } from "@/lib/api";
 import { useAuth } from "@/components/auth-provider";
 import { GatedPreview, SignInPrompt } from "@/components/sign-in-gate";
 import { draftStatusText, useFormDraft } from "@/lib/use-form-draft";
+import { useTopics } from "@/lib/use-topics";
 import {
   DATASET_LICENSES,
   FOREKNOWLEDGE_OPTIONS,
   OSF_SECTIONS,
   type OsfCharacterization,
 } from "@/lib/osf";
-
-const WELL_KNOWN_DOMAINS = ["persuasion", "memorability"];
 
 type OsfSectionKey = keyof Omit<OsfCharacterization, "tags" | "foreknowledgeSummary">;
 
@@ -41,6 +40,7 @@ const OPTIONAL_SECTIONS = OSF_SECTIONS.filter((s) => !s.required)
 
 export default function DatasetSubmitPage() {
   const { user, loading: authLoading, setShowAuthModal } = useAuth();
+  const { topics } = useTopics();
 
   const [name, setName] = useState("");
   const [huggingfaceUrl, setHuggingfaceUrl] = useState("");
@@ -260,8 +260,10 @@ export default function DatasetSubmitPage() {
                 className={inputClass}
               />
               <datalist id="ds-domains">
-                {WELL_KNOWN_DOMAINS.map((d) => (
-                  <option key={d} value={d} />
+                {topics.map((topic) => (
+                  <option key={topic.slug} value={topic.slug}>
+                    {topic.label}
+                  </option>
                 ))}
               </datalist>
             </div>

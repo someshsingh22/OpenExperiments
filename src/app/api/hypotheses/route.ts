@@ -2,11 +2,17 @@ export const runtime = "edge";
 
 import { getDB } from "@/db";
 import { withTraffic } from "@/lib/analytics/with-traffic";
-import { hypotheses, comments, experiments, problemStatements } from "@/db/schema";
-import { eq, and, or, like, desc, gt, sql, inArray, type SQL } from "drizzle-orm";
+import { hypotheses, problemStatements } from "@/db/schema";
+import { eq, and, desc, gt, sql, inArray } from "drizzle-orm";
 import { validateHypothesis } from "@/lib/validation";
 import { invalidateHypothesisCaches } from "@/lib/edge-cache";
 import { enforceRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
+import {
+  listConditions,
+  loadListCounts,
+  parsePagination,
+  serializeListHypothesis,
+} from "@/lib/hypothesis-list";
 import {
   agentError,
   agentMode,
@@ -19,31 +25,13 @@ import {
 
 export const GET = withTraffic(getHypotheses);
 
+const PUBLIC_CACHE = "public, max-age=60, s-maxage=300";
+
 async function getHypotheses(request: Request) {
   const url = new URL(request.url);
-  const limitParam = url.searchParams.get("limit");
-  const offsetParam = url.searchParams.get("offset");
-  const limit = limitParam === null ? 50 : Number(limitParam);
-  const offset = offsetParam === null ? 0 : Number(offsetParam);
-  const errors: { field: string; message: string }[] = [];
-  if (
-    (limitParam !== null && !/^\d+$/.test(limitParam)) ||
-    !Number.isSafeInteger(limit) ||
-    limit < 1 ||
-    limit > 100
-  ) {
-    errors.push({ field: "limit", message: "limit must be an integer between 1 and 100." });
-  }
-  if (
-    (offsetParam !== null && !/^\d+$/.test(offsetParam)) ||
-    !Number.isSafeInteger(offset) ||
-    offset < 0
-  ) {
-    errors.push({ field: "offset", message: "offset must be a nonnegative safe integer." });
-  }
-  if (errors.length > 0) {
-    return Response.json({ error: "Invalid pagination parameters", errors }, { status: 400 });
-  }
+  const page = parsePagination(url.searchParams);
+  if (!page.ok) return page.response;
+  const { limit, offset } = page;
 
   const db = getDB();
 
@@ -55,18 +43,18 @@ async function getHypotheses(request: Request) {
       return Response.json(
         { data: [], total: 0 },
         {
-          headers: { "Cache-Control": "public, max-age=60, s-maxage=300" },
+          headers: { "Cache-Control": PUBLIC_CACHE },
         },
       );
     }
     const rows = await db.select().from(hypotheses).where(inArray(hypotheses.id, ids));
     return Response.json(
       {
-        data: rows.map((r) => deserializeHypothesis(r)),
+        data: rows.map((r) => serializeListHypothesis(r)),
         total: rows.length,
       },
       {
-        headers: { "Cache-Control": "public, max-age=60, s-maxage=300" },
+        headers: { "Cache-Control": PUBLIC_CACHE },
       },
     );
   }
@@ -87,43 +75,10 @@ async function getHypotheses(request: Request) {
     viewerId = viewer.id;
   }
 
-  const domain = url.searchParams.get("domain");
-  const phase = url.searchParams.get("phase");
-  const status = url.searchParams.get("status");
-  const search = url.searchParams.get("search");
-  const problemStatementId = url.searchParams.get("problemStatementId");
   const sort = url.searchParams.get("sort") || "newest";
 
-  const conditions: SQL[] = [];
-  if (viewerId) {
-    conditions.push(eq(hypotheses.submittedBy, viewerId));
-  }
-  if (phase) conditions.push(eq(hypotheses.phase, phase));
-  if (status) conditions.push(eq(hypotheses.status, status));
-  if (search) {
-    const term = `%${search}%`;
-    conditions.push(
-      or(
-        like(hypotheses.statement, term),
-        like(hypotheses.rationale, term),
-        like(hypotheses.problemStatement, term),
-      )!,
-    );
-  }
-  if (domain) {
-    conditions.push(like(hypotheses.domains, `%"${domain}"%`));
-  }
-  if (problemStatementId) {
-    conditions.push(
-      inArray(
-        hypotheses.problemStatement,
-        db
-          .select({ question: problemStatements.question })
-          .from(problemStatements)
-          .where(eq(problemStatements.id, problemStatementId)),
-      ),
-    );
-  }
+  const filters = listConditions(db, url.searchParams);
+  const where = viewerId ? and(eq(hypotheses.submittedBy, viewerId), filters) : filters;
 
   let orderBy;
   switch (sort) {
@@ -145,7 +100,6 @@ async function getHypotheses(request: Request) {
       break;
   }
 
-  const where = conditions.length > 0 ? and(...conditions) : undefined;
   const [rows, [{ count }]] = await db.batch([
     db
       .select()
@@ -160,46 +114,19 @@ async function getHypotheses(request: Request) {
       .where(where),
   ]);
 
-  // Compute actual comment counts from comments table
-  const hypothesisIds = rows.map((r) => r.id);
-  const commentCounts = new Map<string, number>();
-  const experimentCounts = new Map<string, number>();
-  if (hypothesisIds.length > 0) {
-    const [ccRows, ecRows] = await db.batch([
-      db
-        .select({
-          hypothesisId: comments.hypothesisId,
-          count: sql<number>`count(*)`,
-        })
-        .from(comments)
-        .where(inArray(comments.hypothesisId, hypothesisIds))
-        .groupBy(comments.hypothesisId),
-      db
-        .select({
-          hypothesisId: experiments.hypothesisId,
-          count: sql<number>`count(*)`,
-        })
-        .from(experiments)
-        .where(inArray(experiments.hypothesisId, hypothesisIds))
-        .groupBy(experiments.hypothesisId),
-    ]);
-    for (const r of ccRows) {
-      commentCounts.set(r.hypothesisId, r.count);
-    }
-
-    for (const r of ecRows) {
-      experimentCounts.set(r.hypothesisId, r.count);
-    }
-  }
+  const { commentCounts, experimentCounts } = await loadListCounts(
+    db,
+    rows.map((r) => r.id),
+  );
 
   return Response.json(
     {
-      data: rows.map((r) => deserializeHypothesis(r, commentCounts, experimentCounts)),
+      data: rows.map((r) => serializeListHypothesis(r, commentCounts, experimentCounts)),
       total: count,
     },
     {
       headers: {
-        "Cache-Control": mine ? "private, no-store" : "public, max-age=60, s-maxage=300",
+        "Cache-Control": mine ? "private, no-store" : PUBLIC_CACHE,
       },
     },
   );
@@ -373,38 +300,4 @@ export async function POST(request: Request) {
     { data: { id, url: hypothesisUrl(id) } },
     { status: 201, headers: limitHeaders },
   );
-}
-
-// The list body is served via a shared (public) edge cache, so it MUST be
-// viewer-independent: anonymous hypotheses always hide the author, regardless
-// of who is asking. Special-casing the owner here would let a cached owner
-// response leak the author id to other viewers.
-function deserializeHypothesis(
-  row: typeof hypotheses.$inferSelect,
-  commentCounts?: Map<string, number>,
-  experimentCounts?: Map<string, number>,
-) {
-  const isAnon = row.isAnonymous === 1;
-  return {
-    id: row.id,
-    statement: row.statement,
-    rationale: row.rationale,
-    source: row.source,
-    agentName: row.agentName,
-    domain: row.domains,
-    problemStatement: row.problemStatement,
-    status: row.status,
-    phase: row.phase,
-    submittedAt: new Date(row.submittedAt * 1000).toISOString().split("T")[0],
-    submittedBy: isAnon ? null : row.submittedBy,
-    isAnonymous: isAnon,
-    arenaElo: row.arenaElo,
-    evidenceScore: row.evidenceScore,
-    pValue: row.pValue,
-    effectSize: row.effectSize,
-    commentCount: commentCounts ? (commentCounts.get(row.id) ?? 0) : row.commentCount,
-    experimentCount: experimentCounts?.get(row.id) ?? 0,
-    citationDois: row.citationDois,
-    relatedHypothesisIds: row.relatedHypothesisIds,
-  };
 }

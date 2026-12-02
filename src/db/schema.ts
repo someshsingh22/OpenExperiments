@@ -28,6 +28,8 @@ export const users = sqliteTable("users", {
   orcid: text("orcid"),
   twitterHandle: text("twitter_handle"),
   profileCompleted: integer("profile_completed").notNull().default(0),
+  // What the user wants to do on the platform, e.g. ["propose", "review"]. See RESEARCH_INTENTS.
+  researchIntents: text("research_intents", { mode: "json" }).$type<string[]>(),
   createdAt: integer("created_at").notNull(),
   updatedAt: integer("updated_at").notNull(),
 });
@@ -395,6 +397,73 @@ export const stars = sqliteTable(
     primaryKey({ columns: [table.userId, table.hypothesisId] }),
     index("idx_stars_user_id").on(table.userId),
     index("idx_stars_hypothesis_id").on(table.hypothesisId),
+  ],
+);
+
+// -- Personalization --
+
+// Controlled interest vocabulary. Slugs match the values stored in
+// hypotheses.domains / problem_statements.domain so interests can rank them.
+// Curated rows come from research-catalog.json; "proposed" rows await review.
+export const topics = sqliteTable(
+  "topics",
+  {
+    slug: text("slug").primaryKey(),
+    label: text("label").notNull(),
+    kind: text("kind").notNull().default("domain"), // "domain" (more facets later)
+    description: text("description").notNull(),
+    aliases: text("aliases", { mode: "json" })
+      .notNull()
+      .default(sql`'[]'`)
+      .$type<string[]>(),
+    status: text("status").notNull().default("active"), // "active" | "proposed" | "retired"
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: integer("created_at").notNull(),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (table) => [index("idx_topics_status_sort").on(table.status, table.sortOrder)],
+);
+
+// Explicit interests a user (or their agent, later) chose. Implicit interest
+// from stars/comments/submissions is derived at read time, not stored here.
+export const userInterests = sqliteTable(
+  "user_interests",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    topicSlug: text("topic_slug")
+      .notNull()
+      .references(() => topics.slug, { onDelete: "cascade" }),
+    weight: real("weight").notNull().default(1),
+    source: text("source").notNull(), // "onboarding" | "profile" | "agent"
+    rationale: text("rationale"),
+    createdAt: integer("created_at").notNull(),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.topicSlug] }),
+    index("idx_user_interests_topic").on(table.topicSlug),
+  ],
+);
+
+// Free-text interests that did not match the vocabulary; reviewed and
+// promoted into `topics` once enough people ask for the same thing.
+export const topicSuggestions = sqliteTable(
+  "topic_suggestions",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    text: text("text").notNull(),
+    normalized: text("normalized").notNull(),
+    source: text("source").notNull(), // "onboarding" | "profile" | "agent"
+    createdAt: integer("created_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("idx_topic_suggestions_user_normalized").on(table.userId, table.normalized),
+    index("idx_topic_suggestions_normalized").on(table.normalized),
   ],
 );
 

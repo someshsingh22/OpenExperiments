@@ -66,6 +66,18 @@ export interface Hypothesis {
   citationDois: string[];
   relatedHypothesisIds: string[];
   constructs?: HypothesisConstructs;
+  // Present on the personalized feed: why this item was ranked for the viewer.
+  reasons?: FeedReason[];
+}
+
+export interface FeedReason {
+  slug: string;
+  via: "interest" | "activity";
+}
+
+export interface UserInterests {
+  topics: { slug: string; label: string; source: string; weight: number }[];
+  intents: string[];
 }
 
 /** A published Zenodo version of a hypothesis snapshot. */

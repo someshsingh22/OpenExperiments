@@ -6,8 +6,8 @@ import { ExternalLink, Database, AlertCircle, Plus } from "lucide-react";
 import { DomainTag } from "@/components/domain-tag";
 import { SITE_CONFIG } from "@/lib/constants";
 import type { Dataset, Domain } from "@/lib/types";
-
-const BASE_DOMAINS = ["persuasion", "memorability"];
+import { topicLabel } from "@/lib/topics";
+import { useTopics } from "@/lib/use-topics";
 
 interface DataContentProps {
   initialDatasets: Dataset[];
@@ -15,6 +15,7 @@ interface DataContentProps {
 
 export function DataContent({ initialDatasets }: DataContentProps) {
   const [domain, setDomain] = useState("all");
+  const { topics } = useTopics();
   const datasets = useMemo(
     () => (domain === "all" ? initialDatasets : initialDatasets.filter((d) => d.domain === domain)),
     [domain, initialDatasets],
@@ -22,12 +23,12 @@ export function DataContent({ initialDatasets }: DataContentProps) {
 
   const domainFilters = useMemo(() => {
     const fromData = initialDatasets.map((d) => d.domain).filter((d): d is string => !!d);
-    const all = [...new Set([...BASE_DOMAINS, ...fromData])];
+    const all = [...new Set([...topics.map((t) => t.slug), ...fromData])];
     return [
       { value: "all", label: "All" },
-      ...all.map((d) => ({ value: d, label: d.charAt(0).toUpperCase() + d.slice(1) })),
+      ...all.map((d) => ({ value: d, label: topicLabel(d, topics) })),
     ];
-  }, [initialDatasets]);
+  }, [initialDatasets, topics]);
 
   const needsPS = datasets.filter((d) => d.problemStatementCount === 0);
   const hasPS = datasets.filter((d) => (d.problemStatementCount ?? 0) > 0);

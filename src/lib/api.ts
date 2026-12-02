@@ -7,7 +7,9 @@ import type {
   Dataset,
   McpTokenSummary,
   CreatedMcpToken,
+  UserInterests,
 } from "./types";
+import type { Topic } from "./topics";
 import type { OsfCharacterization } from "./osf";
 import { STAR_BATCH_LIMIT } from "./star-batch";
 
@@ -39,6 +41,28 @@ export async function getHypotheses(params?: {
   }
   const qs = query.toString();
   return fetchJSON(`/api/hypotheses${qs ? `?${qs}` : ""}`);
+}
+
+// Personalized feed for the signed-in viewer (never shared-cached).
+export async function getForYouHypotheses(
+  params?: {
+    domain?: string;
+    phase?: string;
+    search?: string;
+    problemStatementId?: string;
+    limit?: number;
+    offset?: number;
+  },
+  options?: { signal?: AbortSignal },
+): Promise<{ data: Hypothesis[]; total: number; personalized: boolean }> {
+  const query = new URLSearchParams();
+  if (params) {
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== "") query.set(k, String(v));
+    });
+  }
+  const qs = query.toString();
+  return fetchJSON(`/api/hypotheses/for-you${qs ? `?${qs}` : ""}`, options);
 }
 
 export async function getHypothesis(id: string): Promise<{
@@ -397,6 +421,37 @@ export async function revokeMcpToken(id: string): Promise<{ ok: boolean }> {
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error((err as { error?: string }).error || `API error: ${res.status}`);
+  }
+  return res.json();
+}
+
+// Interests
+export async function getTopics(): Promise<{ data: Topic[] }> {
+  return fetchJSON("/api/topics");
+}
+
+export async function getInterests(): Promise<{ data: UserInterests }> {
+  return fetchJSON("/api/interests");
+}
+
+export async function saveInterests(data: {
+  topics: string[];
+  intents: string[];
+  freeText?: string;
+  source: "onboarding" | "profile";
+}): Promise<{ data: UserInterests; matchedFromText: string[]; suggested: string[] }> {
+  const res = await fetch(`${BASE}/api/interests`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    const parsed = err as { error?: string; errors?: { field: string; message: string }[] };
+    if (parsed.errors?.length) {
+      throw new Error(parsed.errors.map((e) => e.message).join(". "));
+    }
+    throw new Error(parsed.error || `API error: ${res.status}`);
   }
   return res.json();
 }
