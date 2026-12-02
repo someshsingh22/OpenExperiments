@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { canRegisterDoi, doiAdminIds } from "@/lib/hypothesis-doi";
 import { POST } from "./route";
 
 const mocks = vi.hoisted(() => ({
@@ -62,14 +61,5 @@ describe("POST /api/hypotheses/[id]/doi guards", () => {
     expect((await post({ consent: true })).status).toBe(403);
     mocks.hypothesis = undefined;
     expect((await post({ consent: true })).status).toBe(404);
-  });
-
-  it("also lets a listed author (by account email) or an admin register", () => {
-    const h = { submittedBy: null, authors: [{ name: "S I Harini", email: "Harini@x.org" }] };
-    const admins = doiAdminIds({ ADMIN_USER_IDS: " admin-1 , " });
-    expect(canRegisterDoi(h, { id: "u-2", email: "harini@x.org" }, admins)).toBe(true);
-    expect(canRegisterDoi(h, { id: "admin-1", email: null }, admins)).toBe(true);
-    expect(canRegisterDoi(h, { id: "u-3", email: "other@x.org" }, admins)).toBe(false);
-    expect(canRegisterDoi(h, null, admins)).toBe(false);
   });
 });

@@ -1,4 +1,4 @@
-import { inArray, sql } from "drizzle-orm";
+import { and, inArray, isNotNull, sql } from "drizzle-orm";
 import type { getDB } from "@/db";
 import { users } from "@/db/schema";
 import type { CitationAuthor } from "@/lib/types";
@@ -7,8 +7,15 @@ type AuthorList = CitationAuthor[] | null | undefined;
 
 const emailKey = (email: string) => email.trim().toLowerCase();
 
+/**
+ * Password sign-up does not verify email ownership, so only Google-backed
+ * accounts may claim an author's email (profile link, DOI rights, ORCID).
+ */
+export const verifiedEmailAccount = (emails: string[]) =>
+  and(inArray(sql`lower(${users.email})`, emails), isNotNull(users.googleId));
+
 // Resolved on every read rather than stored, so an author's mailto: link turns
-// into their profile link as soon as they sign up with that email.
+// into their profile link as soon as they sign in with Google using that email.
 export async function loadAuthorAccounts(
   db: ReturnType<typeof getDB>,
   lists: AuthorList[],
@@ -22,7 +29,7 @@ export async function loadAuthorAccounts(
   const rows = await db
     .select({ id: users.id, email: users.email })
     .from(users)
-    .where(inArray(sql`lower(${users.email})`, emails));
+    .where(verifiedEmailAccount(emails));
   return new Map(rows.flatMap((r) => (r.email ? [[emailKey(r.email), r.id] as const] : [])));
 }
 

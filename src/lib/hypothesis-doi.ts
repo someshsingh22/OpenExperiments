@@ -1,4 +1,5 @@
-import { and, asc, desc, eq, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, lt, ne, or } from "drizzle-orm";
+import { verifiedEmailAccount } from "@/lib/authors";
 import type { getDB } from "@/db";
 import {
   datasets,
@@ -66,15 +67,25 @@ export function doiAdminIds(env: { ADMIN_USER_IDS?: string }): Set<string> {
   );
 }
 
-/** The submitter, any listed author (matched by account email) or an admin. */
+/** The user's email if it is verified (a Google-backed account), else null. */
+export async function verifiedAccountEmail(db: DB, userId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ email: users.email })
+    .from(users)
+    .where(and(eq(users.id, userId), isNotNull(users.googleId)))
+    .limit(1);
+  return row?.email ?? null;
+}
+
+/** The submitter, any listed author (matched by verified email) or an admin. */
 export function canRegisterDoi(
   h: Pick<HypothesisRow, "submittedBy" | "authors">,
-  user: { id: string; email: string | null } | null,
+  user: { id: string; verifiedEmail: string | null } | null,
   adminIds: Set<string>,
 ): boolean {
   if (!user) return false;
   if (h.submittedBy === user.id || adminIds.has(user.id)) return true;
-  const email = user.email?.trim().toLowerCase();
+  const email = user.verifiedEmail?.trim().toLowerCase();
   return !!email && h.authors.some((a) => a.email?.trim().toLowerCase() === email);
 }
 
@@ -190,7 +201,7 @@ export async function buildSnapshotForHypothesis(
       ? db
           .select({ email: users.email, orcid: users.orcid, affiliation: users.affiliation })
           .from(users)
-          .where(inArray(sql`lower(${users.email})`, authorEmails))
+          .where(verifiedEmailAccount(authorEmails))
       : Promise.resolve([]),
   ]);
   // Account holders contribute their ORCID and affiliation; emails never enter the snapshot.

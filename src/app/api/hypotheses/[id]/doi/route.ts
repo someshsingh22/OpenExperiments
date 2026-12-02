@@ -12,6 +12,7 @@ import {
   requestHypothesisDoi,
   toDoiPending,
   toDoiVersion,
+  verifiedAccountEmail,
 } from "@/lib/hypothesis-doi";
 import { enforceRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 import type { HypothesisDoiStatus, HypothesisDoiVersion } from "@/lib/types";
@@ -54,7 +55,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       .from(hypotheses)
       .where(eq(hypotheses.id, id))
       .limit(1);
-    isAuthor = !!h && canRegisterDoi(h, user, doiAdminIds(getRequestContext().env));
+    const verifiedEmail = h ? await verifiedAccountEmail(db, user.id) : null;
+    isAuthor =
+      !!h &&
+      canRegisterDoi(h, { id: user.id, verifiedEmail }, doiAdminIds(getRequestContext().env));
   }
 
   const data: HypothesisDoiStatus = {
@@ -88,7 +92,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const db = getDB();
   const [h] = await db.select().from(hypotheses).where(eq(hypotheses.id, id)).limit(1);
   if (!h) return Response.json({ error: "Not found" }, { status: 404 });
-  if (!canRegisterDoi(h, user, doiAdminIds(getRequestContext().env))) {
+  const verifiedEmail = await verifiedAccountEmail(db, user.id);
+  if (!canRegisterDoi(h, { id: user.id, verifiedEmail }, doiAdminIds(getRequestContext().env))) {
     return Response.json(
       { error: "Only the submitter or a listed author can register a DOI" },
       { status: 403 },
