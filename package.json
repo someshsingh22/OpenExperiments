@@ -28,10 +28,10 @@
     "@cloudflare/next-on-pages": "^1.13.16",
     "arctic": "^3.7.0",
     "clsx": "^2.1.1",
-    "drizzle-orm": "^0.45.1",
+    "drizzle-orm": "^0.45.4",
     "geist": "^1.7.0",
     "lucide-react": "^0.575.0",
-    "next": "^15.5.2",
+    "next": "^15.5.29",
     "oslo": "^1.2.1",
     "react": "19.2.3",
     "react-dom": "19.2.3"
@@ -50,7 +50,7 @@
     "@types/react-dom": "^19",
     "drizzle-kit": "^0.31.9",
     "eslint": "^9",
-    "eslint-config-next": "^15.5.2",
+    "eslint-config-next": "^15.5.29",
     "eslint-config-prettier": "^10.1.8",
     "husky": "^9.1.7",
     "lint-staged": "^16.4.0",
@@ -60,5 +60,10 @@
     "typescript": "^5",
     "vitest": "^4.0.0",
     "wrangler": "^4.72.0"
+  },
+  "overrides": {
+    "@cloudflare/next-on-pages": {
+      "next": "$next"
+    }
   }
 }
