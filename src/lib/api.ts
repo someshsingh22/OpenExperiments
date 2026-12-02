@@ -262,11 +262,6 @@ export async function updateExperiment(
   return res.json();
 }
 
-// Comments
-export async function getComments(hypothesisId: string): Promise<{ data: Comment[] }> {
-  return fetchJSON(`/api/comments?hypothesisId=${hypothesisId}`);
-}
-
 // Arena
 export async function getMatchup(): Promise<{
   data: {
@@ -318,12 +313,6 @@ export async function toggleStar(
     throw new Error((err as { error?: string }).error || `API error: ${res.status}`);
   }
   return res.json();
-}
-
-export async function getStarStatus(
-  hypothesisId: string,
-): Promise<{ data: { count: number; starred: boolean } }> {
-  return fetchJSON(`/api/hypotheses/${hypothesisId}/star`);
 }
 
 export async function getStarsBatch(
