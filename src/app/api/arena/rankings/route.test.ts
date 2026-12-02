@@ -1,87 +1,46 @@
-import { drizzle } from "drizzle-orm/sqlite-proxy";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createTestD1, seedHypothesis, type TestD1 } from "@/test-d1";
 
-const mocks = vi.hoisted(() => ({ getDB: vi.fn(), getAllWinRates: vi.fn() }));
+const mocks = vi.hoisted(() => ({ getDB: vi.fn() }));
 vi.mock("@/db", () => ({ getDB: mocks.getDB }));
-vi.mock("@/lib/arena-stats", () => ({ getAllWinRates: mocks.getAllWinRates }));
 
 import { GET, runtime } from "./route";
 
-type Row = (string | number | null)[];
-const cacheControl = "public, max-age=120, s-maxage=300";
+let d1: TestD1;
 
-function mockDatabase(results: Row[][]) {
-  const query = vi.fn(async () => {
-    const rows = results.shift();
-    if (!rows) throw new Error("Unexpected database statement");
-    return { rows };
-  });
-  mocks.getDB.mockReturnValue(drizzle(query));
-  return query;
-}
+beforeEach(() => {
+  d1 = createTestD1();
+  mocks.getDB.mockReturnValue(d1.db);
+});
+afterEach(() => d1.close());
 
 describe("arena rankings GET", () => {
-  beforeEach(() => {
-    mocks.getDB.mockReset();
-    mocks.getAllWinRates.mockReset();
-  });
-
-  it("returns empty rankings without invoking shared aggregation", async () => {
-    const query = mockDatabase([[], []]);
-
+  it("returns empty rankings with the public cache policy", async () => {
     const response = await GET();
 
     expect(await response.json()).toEqual({ data: [] });
-    expect(response.headers.get("Cache-Control")).toBe(cacheControl);
-    expect(query).toHaveBeenCalledTimes(2);
-    expect(mocks.getAllWinRates).not.toHaveBeenCalled();
+    expect(response.headers.get("Cache-Control")).toBe("public, max-age=120, s-maxage=300");
     expect(runtime).toBe("edge");
   });
 
-  it("keeps the denormalized fast path to one statement", async () => {
-    const query = mockDatabase([[["h-a", "Statement", '["persuasion"]', 75]]]);
+  it("ranks rated completed hypotheses by rating with stable ID ties, in one read", async () => {
+    const rated = { phase: "completed", winRate: 50, arenaWins: 1, arenaTotal: 2 } as const;
+    seedHypothesis(d1, "h-b", { ...rated, arenaElo: 1_050 });
+    seedHypothesis(d1, "h-a", { ...rated, arenaElo: 1_050 });
+    seedHypothesis(d1, "h-top", { ...rated, arenaElo: 1_200, winRate: 40, arenaTotal: 5 });
+    seedHypothesis(d1, "h-live", { arenaElo: 2_000 });
+    seedHypothesis(d1, "h-unrated", { phase: "completed" });
 
-    const response = await GET();
+    const body = (await (await GET()).json()) as {
+      data: { id: string; rating: number; winRate: number; battles: number }[];
+    };
 
-    expect(await response.json()).toEqual({
-      data: [{ id: "h-a", statement: "Statement", domain: ["persuasion"], winRate: 75 }],
-    });
-    expect(response.headers.get("Cache-Control")).toBe(cacheControl);
-    expect(query).toHaveBeenCalledTimes(1);
-    expect(mocks.getAllWinRates).not.toHaveBeenCalled();
-  });
-
-  it("keeps fallback ranking, zero defaults and Elo-ordered ties", async () => {
-    const query = mockDatabase([
-      [],
-      [
-        ["h-a", "A", "[]"],
-        ["h-b", "B", "[]"],
-        ["h-c", "C", "[]"],
-        ["h-d", "D", "[]"],
-      ],
+    expect(body.data.map((row) => [row.id, row.rating])).toEqual([
+      ["h-top", 1_200],
+      ["h-a", 1_050],
+      ["h-b", 1_050],
     ]);
-    mocks.getAllWinRates.mockResolvedValue(
-      new Map([
-        ["h-a", 50],
-        ["h-b", 75],
-        ["h-c", 50],
-      ]),
-    );
-
-    const response = await GET();
-
-    expect(await response.json()).toEqual({
-      data: [
-        { id: "h-b", statement: "B", domain: [], winRate: 75 },
-        { id: "h-a", statement: "A", domain: [], winRate: 50 },
-        { id: "h-c", statement: "C", domain: [], winRate: 50 },
-        { id: "h-d", statement: "D", domain: [], winRate: 0 },
-      ],
-    });
-    expect(response.headers.get("Cache-Control")).toBe(cacheControl);
-    expect(query).toHaveBeenCalledTimes(2);
-    expect(mocks.getAllWinRates).toHaveBeenCalledTimes(1);
-    expect(mocks.getAllWinRates).toHaveBeenCalledWith(mocks.getDB.mock.results[0].value);
+    expect(body.data[0]).toMatchObject({ winRate: 40, battles: 5, domain: ["persuasion"] });
+    expect(d1.roundTrips).toEqual([1]);
   });
 });

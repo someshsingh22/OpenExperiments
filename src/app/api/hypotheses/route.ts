@@ -128,9 +128,8 @@ async function getHypotheses(request: Request) {
   let orderBy;
   switch (sort) {
     case "top_rated":
-      // arena_elo is never updated after seeding; rank by the live win rate
-      // that voting actually maintains (NULLs — no votes yet — sort last).
-      orderBy = desc(hypotheses.winRate);
+      // Bradley–Terry rating refit from arena votes (NULLs — unrated — sort last).
+      orderBy = desc(hypotheses.arenaElo);
       break;
     case "most_discussed":
       // Sort by the same live comment count the response displays, not the

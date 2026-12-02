@@ -1,119 +1,143 @@
-import { drizzle } from "drizzle-orm/sqlite-proxy";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createTestD1, seedHypothesis, type TestD1 } from "@/test-d1";
+import { newPairId } from "@/lib/arena-pairing";
+import { REFIT_KEY } from "@/lib/arena-ranking";
 
-const mocks = vi.hoisted(() => ({ getDB: vi.fn() }));
+const mocks = vi.hoisted(() => ({ getDB: vi.fn(), getSession: vi.fn() }));
 vi.mock("@/db", () => ({ getDB: mocks.getDB }));
+vi.mock("@/lib/auth", () => ({ getSession: mocks.getSession }));
+vi.mock("@/lib/edge-cache", () => ({
+  cachedQuery: (_key: string, _ttl: number, load: () => Promise<unknown>) => load(),
+  invalidateCached: async () => {},
+}));
+vi.mock("@cloudflare/next-on-pages", () => ({
+  getRequestContext: () => {
+    throw new Error("no request context");
+  },
+}));
 
 import { GET, runtime } from "./route";
 
-type Row = (string | number | null)[];
-
-function mockDatabase(results: Row[][]) {
-  const query = vi.fn<(sql: string, params: unknown[]) => Promise<{ rows: Row[] }>>(async () => {
-    const rows = results.shift();
-    if (!rows) throw new Error("Unexpected database statement");
-    return { rows };
-  });
-  mocks.getDB.mockReturnValue(drizzle(query));
-  return query;
+interface Matchup {
+  id: string;
+  totalVotes: number;
+  votesA: number;
+  votesB: number;
+  votesTie: number;
+  hypothesisA: { id: string; statement: string; domain: string[] };
+  hypothesisB: { id: string; statement: string; domain: string[] };
 }
 
-const hypothesis = {
-  id: "h-a",
-  statement: "Hypothesis A",
-  domain: ["persuasion"],
-  arenaElo: null,
-  source: "human",
-  agentName: null,
-};
-const hypothesisRow: Row = [
-  hypothesis.id,
-  hypothesis.statement,
-  JSON.stringify(hypothesis.domain),
-  hypothesis.arenaElo,
-  hypothesis.source,
-  hypothesis.agentName,
-];
-const missingHypothesis: Row = [null, null, null, null, null, null];
-const counters = { id: "m-1", totalVotes: 8, votesA: 3, votesB: 2, votesTie: 1 };
-const matchupRow: Row = Object.values(counters);
-
-describe("arena matchup GET", () => {
-  beforeEach(() => {
-    mocks.getDB.mockReset();
+let d1: TestD1;
+const request = () =>
+  new Request("https://example.test/api/arena/matchup", {
+    headers: { "cf-connecting-ip": "203.0.113.7" },
   });
 
-  it("returns 404 after only the count when there are no matchups", async () => {
-    const query = mockDatabase([[[0]]]);
+async function serve() {
+  const response = await GET(request());
+  expect(response.status).toBe(200);
+  expect(response.headers.get("Cache-Control")).toBe("no-store");
+  return ((await response.json()) as { data: Matchup }).data;
+}
 
-    const response = await GET();
+beforeEach(() => {
+  d1 = createTestD1();
+  mocks.getDB.mockReturnValue(d1.db);
+  mocks.getSession.mockResolvedValue(null);
+});
+afterEach(() => {
+  d1.close();
+  vi.restoreAllMocks();
+});
+
+describe("arena matchup GET", () => {
+  it("returns 404 when no question has two live hypotheses", async () => {
+    seedHypothesis(d1, "h-a");
+    seedHypothesis(d1, "h-b", { problemStatement: "Question two" });
+    seedHypothesis(d1, "h-c", { phase: "completed" });
+
+    const response = await GET(request());
 
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ error: "No matchups available" });
-    expect(query).toHaveBeenCalledTimes(1);
-    expect(query.mock.calls[0][0]).toContain("count(*)");
     expect(runtime).toBe("edge");
   });
 
-  it("returns 404 if the selected matchup disappears", async () => {
-    const query = mockDatabase([[[1]], []]);
+  it("serves a same-question pair on the fly without writing it", async () => {
+    seedHypothesis(d1, "h-a");
+    seedHypothesis(d1, "h-b");
+    seedHypothesis(d1, "h-x", { problemStatement: "Question two" });
+    d1.sqlite.exec(`INSERT INTO rate_limits VALUES ('${REFIT_KEY}', ${Date.now()}, 0)`);
 
-    const response = await GET();
-
-    expect(response.status).toBe(404);
-    expect(await response.json()).toEqual({ error: "No matchups available" });
-    expect(query).toHaveBeenCalledTimes(2);
+    for (let i = 0; i < 10; i++) {
+      const matchup = await serve();
+      const ids = [matchup.hypothesisA.id, matchup.hypothesisB.id];
+      expect([...ids].sort()).toEqual(["h-a", "h-b"]);
+      expect(matchup).toMatchObject({ totalVotes: 0, votesA: 0, votesB: 0, votesTie: 0 });
+      expect(matchup.id).toBe(`${newPairId("h-a", "h-b")}${ids[0] === "h-b" ? "#r" : ""}`);
+      expect(matchup.hypothesisA).toMatchObject({ statement: `Statement ${ids[0]}` });
+      expect(matchup.hypothesisA).not.toHaveProperty("rationale");
+    }
+    expect(d1.rows("SELECT * FROM arena_matchups")).toEqual([]);
+    // Pool read, then one batch of marker + matchups + details.
+    expect(d1.roundTrips.slice(0, 2)).toEqual([1, 3]);
   });
 
-  it.each([
-    [0, 0],
-    [0.49, 1],
-    [0.999, 3],
-  ])("retains random OFFSET sampling for random=%s", async (random, offset) => {
-    vi.spyOn(Math, "random").mockReturnValue(random);
-    const query = mockDatabase([[[4]], [[...matchupRow, ...hypothesisRow, ...hypothesisRow]]]);
+  it("presents an existing row in the sampled orientation with matching counters", async () => {
+    seedHypothesis(d1, "h-a");
+    seedHypothesis(d1, "h-b");
+    d1.sqlite.exec("INSERT INTO arena_matchups VALUES ('m-1', 'h-a', 'h-b', 8, 3, 2, 1, 1, 1)");
 
-    const response = await GET();
-
-    expect(await response.json()).toEqual({
-      data: { ...counters, hypothesisA: hypothesis, hypothesisB: hypothesis },
-    });
-    expect(response.headers.get("Cache-Control")).toBe("no-store");
-    expect(query).toHaveBeenCalledTimes(2);
-    const [sql, params] = query.mock.calls[1];
-    expect(params).toEqual(offset === 0 ? [1] : [1, offset]);
-    expect(sql).toMatch(/from \(select .* from "arena_matchups" limit \?( offset \?)?\)/);
-    expect(sql).toContain('"selected_matchup" left join "hypotheses" "hypothesis_a"');
-    expect(sql).toContain('left join "hypotheses" "hypothesis_b"');
-    expect(sql).not.toMatch(/select \*/);
-    expect(sql).not.toContain('"rationale"');
+    const seen = new Set<string>();
+    for (let i = 0; i < 20; i++) {
+      const matchup = await serve();
+      seen.add(matchup.id);
+      const reversed = matchup.id === "m-1#r";
+      expect(matchup.hypothesisA.id).toBe(reversed ? "h-b" : "h-a");
+      expect([matchup.votesA, matchup.votesB]).toEqual(reversed ? [2, 3] : [3, 2]);
+      expect(matchup).toMatchObject({ totalVotes: 8, votesTie: 1 });
+    }
+    expect(seen).toEqual(new Set(["m-1", "m-1#r"]));
   });
 
-  it.each([
-    [true, false],
-    [false, true],
-    [true, true],
-  ])("preserves missing-hypothesis nulls (A=%s, B=%s)", async (missingA, missingB) => {
-    const query = mockDatabase([
-      [[1]],
-      [
-        [
-          ...matchupRow,
-          ...(missingA ? missingHypothesis : hypothesisRow),
-          ...(missingB ? missingHypothesis : hypothesisRow),
-        ],
-      ],
+  it("prefers a pair this voter has not judged", async () => {
+    for (const id of ["h-a", "h-b", "h-c"]) seedHypothesis(d1, id);
+    d1.sqlite.exec(`
+      INSERT INTO users (id, created_at, updated_at) VALUES ('user-1', 1, 1);
+      INSERT INTO arena_matchups VALUES ('m-ab', 'h-a', 'h-b', 1, 1, 0, 0, 1, 1);
+      INSERT INTO arena_votes VALUES ('v-1', 'm-ab', 'user-1', NULL, 'a', 1);
+    `);
+    mocks.getSession.mockResolvedValue({ id: "user-1" });
+    // Candidates in order: a–b (anchor a, uniform pick b), then a–c.
+    const draws = [0, 0, 0, 0, 0, 0, 0.99, 0];
+    vi.spyOn(Math, "random").mockImplementation(() => draws.shift() ?? 0.5);
+
+    const matchup = await serve();
+
+    expect([matchup.hypothesisA.id, matchup.hypothesisB.id]).toEqual(["h-a", "h-c"]);
+    expect(matchup.id).toBe(newPairId("h-a", "h-c"));
+  });
+
+  it("triggers a due refit in the background but not a throttled one", async () => {
+    seedHypothesis(d1, "h-a");
+    seedHypothesis(d1, "h-b");
+    d1.sqlite.exec("INSERT INTO arena_matchups VALUES ('m-1', 'h-a', 'h-b', 3, 3, 0, 0, 1, 1)");
+    const now = Math.floor(Date.now() / 1000);
+    d1.sqlite.exec(`INSERT INTO rate_limits VALUES ('${REFIT_KEY}', ${now}, 4)`);
+
+    await serve();
+    expect(d1.rows("SELECT arena_elo FROM hypotheses WHERE arena_elo IS NOT NULL")).toEqual([]);
+
+    d1.sqlite.exec(`UPDATE rate_limits SET window_start = ${now - 60} WHERE key = '${REFIT_KEY}'`);
+    await serve();
+    const [a, b] = d1.rows("SELECT arena_elo FROM hypotheses ORDER BY id") as {
+      arena_elo: number;
+    }[];
+    expect(a.arena_elo).toBeGreaterThan(1000);
+    expect(b.arena_elo).toBeLessThan(1000);
+    expect(d1.rows(`SELECT count FROM rate_limits WHERE key = '${REFIT_KEY}'`)).toEqual([
+      { count: 0 },
     ]);
-
-    const response = await GET();
-
-    expect(await response.json()).toEqual({
-      data: {
-        ...counters,
-        hypothesisA: missingA ? null : hypothesis,
-        hypothesisB: missingB ? null : hypothesis,
-      },
-    });
-    expect(query).toHaveBeenCalledTimes(2);
   });
 });

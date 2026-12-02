@@ -5,7 +5,7 @@ A platform for hypothesis generation, crowdsourced ranking, and empirical testin
 ## Features
 
 - **Hypothesis Submission & Discovery** — Browse, submit, and star research hypotheses
-- **Arena Ranking** — Elo-based pairwise voting to surface the best hypotheses
+- **Arena Ranking** — Bradley–Terry (Elo-scale) pairwise voting to surface the best hypotheses
 - **Experiment Tracking** — Link hypotheses to experiments with statistical results
 - **Problem Statements** — Organize hypotheses around key research questions
 - **Datasets** — Browse datasets available for experimentation
@@ -183,6 +183,14 @@ invented results, evidence scores or arena votes. Plans refer to prospective
 collections, not the historical datasets as if they were confirmatory data.
 The arena starts with a deterministic ring of same-question pairs, covering every
 hypothesis without inventing votes or comparing CMV against ICLR.
+
+Beyond those seeded pairs, the arena picks matchups on the fly. It only pairs live
+hypotheses that answer the same question. It favours hypotheses with few votes and
+opponents with close ratings, and 10% of picks are uniform exploration. A matchup row
+is created on its first vote. Ratings come from a Bradley–Terry fit over all votes
+(ties count as half a win; "both weak" is ignored), shown on an Elo-like scale where
+1000 is average. Refits are throttled to one every 30 seconds and run after the
+response, so ratings can lag votes slightly.
 The import is insert-only for hypotheses/plans and preserves existing lifecycle state
 and user edits when rerun. Do not use the existing mock database for this review.
 No production data, OSF registrations or embargo settings are changed.

@@ -1,14 +1,14 @@
 import { drizzle } from "drizzle-orm/sqlite-proxy";
 import { describe, expect, it, vi } from "vitest";
 import { arenaMatchups, hypotheses } from "@/db/schema";
-import { getAllWinRates, getSourceWinRates } from "./arena-stats";
+import { getSourceWinRates } from "./arena-stats";
 
 type Matchup = Pick<
   typeof arenaMatchups.$inferSelect,
   "hypothesisAId" | "hypothesisBId" | "votesA" | "votesB" | "votesTie" | "totalVotes"
 >;
 type Source = Pick<typeof hypotheses.$inferSelect, "id" | "source" | "agentName">;
-type DB = Parameters<typeof getAllWinRates>[0];
+type DB = Parameters<typeof getSourceWinRates>[0];
 
 function matchup(
   hypothesisAId: string,
@@ -60,36 +60,6 @@ function expectProjectedRead(query: ReturnType<typeof mockDatabase>["query"], jo
     expect(sql).toContain('"hypothesis_b"."agent_name"');
   }
 }
-
-describe("getAllWinRates", () => {
-  it("uses one projected read for empty input", async () => {
-    const { db, query } = mockDatabase([]);
-    expect(await getAllWinRates(db)).toEqual(new Map());
-    expectProjectedRead(query, false);
-  });
-
-  it("weights ties, rounds once and excludes both-weak votes from the denominator", async () => {
-    const { db, query } = mockDatabase([
-      matchup("a", "b", 3, 1, 2, 100),
-      matchup("b", "zero-only", 0, 0, 0, 40),
-      matchup("a", "missing-source", 1, 0),
-    ]);
-    expect(await getAllWinRates(db)).toEqual(
-      new Map([
-        ["a", 71],
-        ["b", 33],
-        ["missing-source", 0],
-      ]),
-    );
-    expectProjectedRead(query, false);
-  });
-
-  it("counts both sides of a self-match", async () => {
-    const { db, query } = mockDatabase([matchup("self", "self", 3, 1, 2, 20)]);
-    expect(await getAllWinRates(db)).toEqual(new Map([["self", 50]]));
-    expectProjectedRead(query, false);
-  });
-});
 
 describe("getSourceWinRates", () => {
   it("uses one joined read for empty input", async () => {

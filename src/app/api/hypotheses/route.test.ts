@@ -342,12 +342,12 @@ describe("hypotheses collection pagination", () => {
     expect(queries).toHaveLength(4);
   });
 
-  it("sorts top-rated by live win rate with stable ID ties and NULLs last", async () => {
+  it("sorts top-rated by arena rating with stable ID ties and NULLs last", async () => {
     seedHypothesis("rated-a", { winRate: 80, arenaElo: 1_000 });
-    seedHypothesis("rated-b", { winRate: 80, arenaElo: 500 });
-    seedHypothesis("rated-c", { winRate: 20, arenaElo: 5_000 });
+    seedHypothesis("rated-b", { winRate: 90, arenaElo: 1_000 });
+    seedHypothesis("rated-c", { winRate: 20, arenaElo: 1_200 });
     const body = await list("?sort=top_rated&limit=4");
-    expect(body.data.slice(0, 3).map((row) => row.id)).toEqual(["rated-b", "rated-a", "rated-c"]);
+    expect(body.data.slice(0, 3).map((row) => row.id)).toEqual(["rated-c", "rated-b", "rated-a"]);
     expect(body.data[3].id).toBe("target-54");
   });
 

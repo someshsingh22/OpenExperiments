@@ -42,8 +42,8 @@ async function fetchHypothesisDetail(id: string) {
     results[r.experimentId] = r;
   }
 
-  // Win rate: use the denormalized column only. It is kept current by
-  // updateWinRatesForMatchup on every vote, so a null value means "no votes yet".
+  // Win rate: use the denormalized column only. The arena rating refit keeps it
+  // current (at most ~30s behind), so a null value means "no votes yet".
   // Avoid the per-view full scan of arena_matchups that the old fallback triggered.
   const winRate = row.winRate;
 

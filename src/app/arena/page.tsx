@@ -145,7 +145,7 @@ export default function ArenaPage() {
   const [loading, setLoading] = useState(true);
   const [voting, setVoting] = useState(false);
   const [leaderboard, setLeaderboard] = useState<
-    { id: string; statement: string; domain: string[]; winRate: number }[]
+    Awaited<ReturnType<typeof getArenaRankings>>["data"]
   >([]);
   const [starredIds, setStarredIds] = useState<Set<string>>(new Set());
   const [starCounts, setStarCounts] = useState<Map<string, number>>(new Map());
@@ -667,7 +667,7 @@ export default function ArenaPage() {
                   scope="col"
                   className="px-3 py-2.5 text-right text-xs font-medium tracking-wider text-stone-600 uppercase"
                 >
-                  Win Rate
+                  Rating
                 </th>
               </tr>
             </thead>
@@ -689,7 +689,10 @@ export default function ArenaPage() {
                     </Link>
                   </td>
                   <td className="type-data px-3 py-2.5 text-right align-top text-xs font-medium text-stone-700">
-                    {h.winRate}%
+                    {h.rating}
+                    <span className="block text-[11px] font-normal text-stone-500">
+                      {h.winRate}% · {h.battles} {h.battles === 1 ? "vote" : "votes"}
+                    </span>
                   </td>
                 </tr>
               ))}
