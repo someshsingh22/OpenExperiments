@@ -3,13 +3,19 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { Search, ArrowRight } from "lucide-react";
 import Link from "next/link";
-import { getHypotheses, toggleStar, getStarsBatch } from "@/lib/api";
+import { getHypotheses, getForYouHypotheses, toggleStar, getStarsBatch } from "@/lib/api";
 import { HypothesisCard } from "@/components/hypothesis-card";
 import { useAuth } from "@/components/auth-provider";
+import { topicLabel } from "@/lib/topics";
+import { useTopics } from "@/lib/use-topics";
 import type { Hypothesis, ProblemStatement } from "@/lib/types";
 
-const BASE_DOMAINS = ["persuasion", "memorability"];
 const PAGE_SIZE = 50;
+
+const FEED_OPTIONS = [
+  { value: "for_you", label: "For you" },
+  { value: "all", label: "All" },
+] as const;
 
 const STATUS_OPTIONS = [
   { value: "all", label: "All phases" },
@@ -26,6 +32,7 @@ const SORT_OPTIONS = [
 type DomainFilter = string;
 type PhaseFilter = (typeof STATUS_OPTIONS)[number]["value"];
 type SortOption = (typeof SORT_OPTIONS)[number]["value"];
+type Feed = (typeof FEED_OPTIONS)[number]["value"];
 
 interface ExploreContentProps {
   initialHypotheses: Hypothesis[];
@@ -41,6 +48,13 @@ function ExploreContentInner({
   initialPsId,
 }: ExploreContentProps) {
   const { user, setShowAuthModal } = useAuth();
+  const userId = user?.id;
+  const { topics } = useTopics();
+  // Server-rendered data is the shared "All" listing; signed-in viewers switch
+  // to their personalized feed once auth resolves, unless they picked a feed.
+  const [feed, setFeed] = useState<Feed>("all");
+  const feedChosenRef = useRef(false);
+  const [personalized, setPersonalized] = useState(true);
   const [search, setSearch] = useState("");
   const [domain, setDomain] = useState<DomainFilter>("all");
   const [phase, setPhase] = useState<PhaseFilter>("all");
@@ -58,6 +72,7 @@ function ExploreContentInner({
   const normalizedSearch = search.trim();
   const params = useMemo(
     () => ({
+      feed,
       sort: sortBy,
       domain: domain === "all" ? undefined : domain,
       phase: phase === "all" ? undefined : phase,
@@ -66,10 +81,21 @@ function ExploreContentInner({
       limit: PAGE_SIZE,
       offset: page * PAGE_SIZE,
     }),
-    [sortBy, domain, phase, debouncedSearch, selectedPS, page],
+    [feed, sortBy, domain, phase, debouncedSearch, selectedPS, page],
   );
   const queryKey = JSON.stringify(params);
   const loadedKey = useRef(queryKey);
+
+  useEffect(() => {
+    if (!userId) {
+      setFeed("all");
+      return;
+    }
+    if (!feedChosenRef.current) {
+      setFeed("for_you");
+      setPage(0);
+    }
+  }, [userId]);
 
   useEffect(() => {
     if (normalizedSearch === debouncedSearch) return;
@@ -89,11 +115,17 @@ function ExploreContentInner({
     let active = true;
     setLoading(true);
     setError(null);
-    getHypotheses(params)
+    const { feed: requestedFeed, sort, ...filters } = params;
+    const request =
+      requestedFeed === "for_you"
+        ? getForYouHypotheses(filters)
+        : getHypotheses({ ...filters, sort }).then((res) => ({ ...res, personalized: true }));
+    request
       .then((res) => {
         if (!active) return;
         setHypothesesData(res.data);
         setTotal(res.total);
+        setPersonalized(res.personalized);
         loadedKey.current = queryKey;
       })
       .catch(() => {
@@ -136,12 +168,22 @@ function ExploreContentInner({
 
   const domainOptions = useMemo(() => {
     const fromPS = initialProblemStatements.map((ps) => ps.domain);
-    const all = [...new Set([...BASE_DOMAINS, ...fromPS])];
+    const all = [...new Set([...topics.map((t) => t.slug), ...fromPS])];
     return [
       { value: "all", label: "All domains" },
-      ...all.map((d) => ({ value: d, label: d.charAt(0).toUpperCase() + d.slice(1) })),
+      ...all.map((d) => ({ value: d, label: topicLabel(d, topics) })),
     ];
-  }, [initialProblemStatements]);
+  }, [initialProblemStatements, topics]);
+
+  const reasonFor = (hypothesis: Hypothesis): string | undefined => {
+    if (feed !== "for_you") return undefined;
+    const reason = hypothesis.reasons?.[0];
+    if (!reason) return undefined;
+    const label = topicLabel(reason.slug, topics);
+    return reason.via === "interest"
+      ? `Because you follow ${label}`
+      : `Based on your activity in ${label}`;
+  };
 
   const handleStar = useCallback(
     async (id: string) => {
@@ -200,6 +242,11 @@ function ExploreContentInner({
     setPage(0);
   };
 
+  const chooseFeed = (value: Feed) => {
+    feedChosenRef.current = true;
+    triggerFilter(() => setFeed(value));
+  };
+
   const selectProblemStatement = (id: string | null) => {
     triggerFilter(() => setSelectedPS(id));
     const url = new URL(window.location.href);
@@ -214,7 +261,32 @@ function ExploreContentInner({
   return (
     <div className="min-h-screen">
       <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-        <h1 className="type-title mb-6 text-stone-900">Explore Hypotheses</h1>
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+          <h1 className="type-title text-stone-900">Explore Hypotheses</h1>
+          {user && (
+            <div
+              role="group"
+              aria-label="Choose feed"
+              className="inline-flex rounded-md bg-stone-100 p-0.5"
+            >
+              {FEED_OPTIONS.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={feed === option.value}
+                  onClick={() => chooseFeed(option.value)}
+                  className={`rounded px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    feed === option.value
+                      ? "bg-white text-stone-900 shadow-sm"
+                      : "text-stone-600 hover:text-stone-900"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
 
         {/* Filters */}
         <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
@@ -258,18 +330,20 @@ function ExploreContentInner({
                 </option>
               ))}
             </select>
-            <select
-              aria-label="Sort hypotheses"
-              value={sortBy}
-              onChange={(e) => triggerFilter(() => setSortBy(e.target.value as SortOption))}
-              className={selectClass}
-            >
-              {SORT_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
+            {feed === "all" && (
+              <select
+                aria-label="Sort hypotheses"
+                value={sortBy}
+                onChange={(e) => triggerFilter(() => setSortBy(e.target.value as SortOption))}
+                className={selectClass}
+              >
+                {SORT_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
           <div className="sm:ml-auto">
             <Link
@@ -315,6 +389,19 @@ function ExploreContentInner({
           </div>
         </div>
 
+        {user && feed === "for_you" && !personalized && !loading && !error && (
+          <div className="mb-6 flex flex-col gap-2 rounded-lg border border-stone-200 bg-stone-50 px-4 py-3 text-sm text-stone-700 sm:flex-row sm:items-center sm:justify-between">
+            <p>Pick a few topics and this feed will put them first.</p>
+            <Link
+              href={`/profile/${user.id}#interests`}
+              className="inline-flex items-center gap-1 font-semibold text-stone-900 hover:underline"
+            >
+              Choose topics
+              <ArrowRight className="h-3 w-3" />
+            </Link>
+          </div>
+        )}
+
         {/* Grid */}
         {loading ? (
           <div role="status" className="flex justify-center py-16">
@@ -341,6 +428,7 @@ function ExploreContentInner({
                   onStar={handleStar}
                   starred={starredIds.has(hypothesis.id)}
                   starCount={starCounts.get(hypothesis.id)}
+                  reason={reasonFor(hypothesis)}
                 />
               </div>
             ))}

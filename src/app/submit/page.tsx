@@ -12,8 +12,9 @@ import { GatedPreview, SignInPrompt } from "@/components/sign-in-gate";
 import { draftStatusText, useFormDraft } from "@/lib/use-form-draft";
 import { Check, EyeOff, User, Search, X, Plus } from "lucide-react";
 import type { Domain, ProblemStatement } from "@/lib/types";
+import { topicLabel } from "@/lib/topics";
+import { useTopics } from "@/lib/use-topics";
 
-const WELL_KNOWN_DOMAINS: string[] = ["persuasion", "memorability"];
 const GENERATOR_TYPES = ["Human", "AI", "Collaborated"] as const;
 type GeneratorType = (typeof GENERATOR_TYPES)[number] | "Agent";
 
@@ -82,6 +83,8 @@ function SubmitContent() {
   const submissionInFlightRef = useRef(false);
   const psPrefillConsumedRef = useRef(false);
   const userId = user?.id;
+  const { topics } = useTopics();
+  const knownDomains = topics.map((topic) => topic.slug);
   const urlStatement = searchParams.get("statement");
   const urlRationale = searchParams.get("rationale");
   const urlPS = searchParams.get("ps");
@@ -545,7 +548,7 @@ function SubmitContent() {
                       Domain for this problem statement
                     </label>
                     <div className="flex flex-wrap gap-2">
-                      {WELL_KNOWN_DOMAINS.map((d) => {
+                      {knownDomains.map((d) => {
                         const sel = newPsDomain === d;
                         return (
                           <button
@@ -558,14 +561,14 @@ function SubmitContent() {
                               setCustomDomainInput("");
                               setFieldErrors((p) => ({ ...p, domains: "" }));
                             }}
-                            className={`inline-flex items-center rounded-md px-3 py-1.5 text-sm font-semibold capitalize transition-colors ${
+                            className={`inline-flex items-center rounded-md px-3 py-1.5 text-sm font-semibold transition-colors ${
                               sel
                                 ? "bg-stone-900 text-white"
                                 : "border border-stone-200 text-stone-600 hover:border-stone-300 hover:text-stone-800"
                             }`}
                           >
                             {sel && <Check className="mr-1.5 h-3.5 w-3.5" />}
-                            {d}
+                            {topicLabel(d, topics)}
                           </button>
                         );
                       })}
@@ -578,12 +581,12 @@ function SubmitContent() {
                             setNewPsDomain(null);
                           }}
                           className={`inline-flex items-center gap-1 rounded-md border border-dashed px-3 py-1.5 text-sm font-medium transition-colors ${
-                            newPsDomain && !WELL_KNOWN_DOMAINS.includes(newPsDomain)
+                            newPsDomain && !knownDomains.includes(newPsDomain)
                               ? "border-stone-900 bg-stone-900 text-white"
                               : "border-stone-300 text-stone-600 hover:border-stone-400 hover:text-stone-700"
                           }`}
                         >
-                          {newPsDomain && !WELL_KNOWN_DOMAINS.includes(newPsDomain) ? (
+                          {newPsDomain && !knownDomains.includes(newPsDomain) ? (
                             <>
                               <Check className="h-3.5 w-3.5" />
                               {newPsDomain}

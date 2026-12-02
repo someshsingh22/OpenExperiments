@@ -18,6 +18,7 @@ vi.mock("react", async (importOriginal) => ({
   useMemo: (calculate: () => unknown) => calculate(),
 }));
 vi.mock("@/lib/api", () => ({ getDatasets: hooks.getDatasets }));
+vi.mock("@/lib/use-topics", () => ({ useTopics: () => ({ topics: [], loading: false }) }));
 
 const rows: Dataset[] = [
   {

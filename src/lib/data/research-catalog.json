@@ -1,5 +1,83 @@
 {
   "verifiedAt": "2026-11-05",
+  "topics": [
+    {
+      "slug": "persuasion",
+      "label": "Persuasion",
+      "description": "What changes minds: arguments, rebuttals and attitude change.",
+      "aliases": [
+        "argumentation",
+        "arguments",
+        "debate",
+        "attitude change",
+        "rhetoric",
+        "peer review",
+        "rebuttals",
+        "influence"
+      ]
+    },
+    {
+      "slug": "media",
+      "label": "Media & attention",
+      "description": "What makes headlines, posts and writing grab or lose readers.",
+      "aliases": [
+        "news",
+        "headlines",
+        "clickbait",
+        "engagement",
+        "journalism",
+        "virality",
+        "attention",
+        "ai writing",
+        "ai slop"
+      ]
+    },
+    {
+      "slug": "humor",
+      "label": "Humor",
+      "description": "What makes jokes and captions land with an audience.",
+      "aliases": ["comedy", "jokes", "funny", "captions", "wit"]
+    },
+    {
+      "slug": "policy",
+      "label": "Policy & civic voice",
+      "description": "When public input changes government decisions.",
+      "aliases": [
+        "government",
+        "regulation",
+        "rulemaking",
+        "public comments",
+        "civic",
+        "politics",
+        "public policy"
+      ]
+    },
+    {
+      "slug": "software",
+      "label": "Software collaboration",
+      "description": "How developers review, accept and merge each other's work.",
+      "aliases": [
+        "open source",
+        "github",
+        "code review",
+        "pull requests",
+        "programming",
+        "developers"
+      ]
+    },
+    {
+      "slug": "morality",
+      "label": "Moral judgment",
+      "description": "How crowds decide who is in the right or the wrong.",
+      "aliases": ["ethics", "moral psychology", "aita", "fairness", "blame"]
+    },
+    {
+      "slug": "memorability",
+      "label": "Memorability",
+      "description": "Why some images and content stick in memory.",
+      "aliases": ["memory", "images", "vision", "visual memory", "recall"]
+    }
+  ],
   "problemStatements": [
     {
       "id": "ps-1",

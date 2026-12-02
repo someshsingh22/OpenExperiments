@@ -63,6 +63,24 @@ In particular, ICLR's `label=changed` includes decreases and is not the planned
 confirmatory `improved` outcome. Neither HF card specifies a dataset-wide license;
 source content remains subject to applicable OpenReview, ICLR, or Reddit terms.
 
+## Topics & Personalization
+
+The `topics` array in `research-catalog.json` is the controlled interest
+vocabulary; every problem-statement `domain` must be a topic slug (the generator
+enforces this). Grow it by reviewing `topic_suggestions` (unmatched free text
+from signup) and adding topics to the catalog, never by inserting ad hoc rows.
+
+- `/api/topics` — public, cached vocabulary with counts and example questions.
+- `/api/interests` — private GET/PUT of the signed-in user's explicit interests
+  (`user_interests`) and `users.research_intents`. Interests are owner-only.
+- `/api/hypotheses/for-you` — private ranked feed. Keep `/api/hypotheses`
+  viewer-independent so it stays publicly cacheable.
+
+Ranking is pure logic in `src/lib/personalization.ts` (boost, not filter, with
+diversity slots and "because…" reasons); data access lives in
+`src/lib/interests.ts`. Explicit interests and implicit activity signals stay
+separate; implicit signals are derived at query time, not stored.
+
 ## Hypothesis Lifecycle
 
 ```
