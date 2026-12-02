@@ -647,7 +647,18 @@ export default function ArenaPage() {
             </button>
           </div>
         )}
-        <div className="overflow-x-auto rounded-lg border border-stone-200 bg-white">
+        {leaderboard.length === 0 && !rankingsRefreshing && !rankingsError && (
+          <p className="rounded-lg border border-stone-200 bg-white px-3 py-4 text-sm text-stone-600">
+            No hypotheses have completed evaluation yet. Rankings appear here once they do.
+          </p>
+        )}
+        <div
+          className={
+            leaderboard.length === 0
+              ? "hidden"
+              : "overflow-x-auto rounded-lg border border-stone-200 bg-white"
+          }
+        >
           <table className="w-full">
             <thead>
               <tr className="border-b border-stone-100">
