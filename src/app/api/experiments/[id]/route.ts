@@ -5,6 +5,7 @@ import { withTraffic } from "@/lib/analytics/with-traffic";
 import { experiments, experimentResults, experimentVersions, users, hypotheses } from "@/db/schema";
 import { and, asc, eq, exists, sql, type SQL } from "drizzle-orm";
 import { getSession } from "@/lib/auth";
+import { loadAuthorAccounts, publicAuthors } from "@/lib/authors";
 import { invalidateExperimentCaches } from "@/lib/edge-cache";
 import { enforceRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 import { rejectBearer } from "@/lib/agent";
@@ -115,6 +116,9 @@ async function getExperiment(request: Request, { params }: { params: Promise<{ i
     .from(users)
     .where(eq(users.id, exp.submittedBy ?? ""))
     .limit(1);
+  const authorsPromise = loadAuthorAccounts(db, [exp.authors]).then((accounts) =>
+    publicAuthors(exp.authors, accounts),
+  );
   const [dbVersions, hypRows, detailRows, ...submitterRows] = await db.batch([
     historyQuery,
     hypothesisQuery,
@@ -122,6 +126,7 @@ async function getExperiment(request: Request, { params }: { params: Promise<{ i
     ...(exp.submittedBy ? [submitterQuery] : []),
   ]);
   const hyp = hypRows[0];
+  const authors = await authorsPromise;
   const submitter = submitterRows.length
     ? ((submitterRows[0] as { id: string; name: string | null; avatarUrl: string | null }[])[0] ??
       null)
@@ -197,6 +202,7 @@ async function getExperiment(request: Request, { params }: { params: Promise<{ i
           methodology: ver.methodology,
           analysisPlan: ver.analysisPlan,
           submitter,
+          authors,
           startedAt: new Date(exp.startedAt * 1000).toISOString().split("T")[0],
           completedAt: exp.completedAt
             ? new Date(exp.completedAt * 1000).toISOString().split("T")[0]
@@ -237,6 +243,7 @@ async function getExperiment(request: Request, { params }: { params: Promise<{ i
         methodology: exp.methodology,
         analysisPlan: exp.analysisPlan,
         submitter,
+        authors,
         startedAt: new Date(exp.startedAt * 1000).toISOString().split("T")[0],
         completedAt: exp.completedAt
           ? new Date(exp.completedAt * 1000).toISOString().split("T")[0]
@@ -392,6 +399,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       methodology: newMethodology || null,
       analysisPlan: newAnalysisPlan || null,
       osfLink: newOsfLink || null,
+      // A registration DOI belongs to one OSF registration; drop it if the link changes.
+      registrationDoi: (newOsfLink || null) === exp.osfLink ? exp.registrationDoi : null,
       completedAt: newStatus === "completed" && !exp.completedAt ? now : exp.completedAt,
       version: newVersion,
       updatedAt: now,

@@ -32,6 +32,7 @@ import { indexCommentThreads } from "@/lib/comment-threads";
 import { agentLabel, formatDate, formatPValue } from "@/lib/format";
 import { HypothesisConstructs } from "@/components/hypothesis-constructs";
 import { ResearchPlanText } from "@/components/research-plan-text";
+import { AuthorList } from "@/components/author-list";
 
 const EXP_TYPE_LABELS: Record<Experiment["type"], { label: string; cls: string }> = {
   observational: { label: "Observational", cls: "bg-stone-50 text-stone-600 ring-stone-200" },
@@ -67,6 +68,13 @@ function doiUrl(doi: string): string {
   return `https://doi.org/${doi.replace(/^https?:\/\//, "").replace("doi.org/", "")}`;
 }
 
+// Drops ?from=arena so shared links show the page unmasked.
+function shareUrl(): string {
+  return typeof window === "undefined"
+    ? ""
+    : `${window.location.origin}${window.location.pathname}`;
+}
+
 function isRevealed(h: Hypothesis): boolean {
   return h.phase === "completed";
 }
@@ -76,6 +84,8 @@ interface HypothesisDetailContentProps {
   experiments: Experiment[];
   comments: Comment[];
   related: Hypothesis[];
+  /** Live hypothesis opened from the Arena: mask authors and agent. */
+  blind?: boolean;
 }
 
 export function HypothesisDetailContent({
@@ -83,6 +93,7 @@ export function HypothesisDetailContent({
   experiments: hExperiments,
   comments: initialComments,
   related,
+  blind = false,
 }: HypothesisDetailContentProps) {
   const id = initialHypothesis.id;
   const [activeTab, setActiveTab] = useState<"community" | "evidence" | "experiments">("community");
@@ -114,6 +125,7 @@ export function HypothesisDetailContent({
   }, []);
 
   const revealed = isRevealed(hypothesis);
+  const citationInput = { ...hypothesis, blind };
   const completedExp = hExperiments.find((e) => e.status === "completed");
   const abWithUplift = hExperiments.find((e) => e.type === "ab_test" && e.results?.uplift);
 
@@ -154,7 +166,7 @@ export function HypothesisDetailContent({
                 <div className="animate-in fade-in slide-in-from-top-2 absolute top-full right-0 z-50 mt-2 w-48 rounded-lg border border-stone-200 bg-white p-2 shadow-xl">
                   <button
                     onClick={() => {
-                      navigator.clipboard.writeText(window.location.href);
+                      navigator.clipboard.writeText(shareUrl());
                       setCopying(true);
                       setTimeout(() => setCopying(false), 2000);
                       setShowShare(false);
@@ -165,7 +177,7 @@ export function HypothesisDetailContent({
                     {copying ? "Copied!" : "Copy Link"}
                   </button>
                   <a
-                    href={`https://twitter.com/intent/tweet?url=${encodeURIComponent(typeof window !== "undefined" ? window.location.href : "")}&text=${encodeURIComponent(hypothesis.statement)}`}
+                    href={`https://twitter.com/intent/tweet?url=${encodeURIComponent(shareUrl())}&text=${encodeURIComponent(hypothesis.statement)}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={() => setShowShare(false)}
@@ -175,7 +187,7 @@ export function HypothesisDetailContent({
                     Share on Twitter
                   </a>
                   <a
-                    href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(typeof window !== "undefined" ? window.location.href : "")}`}
+                    href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl())}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={() => setShowShare(false)}
@@ -190,13 +202,13 @@ export function HypothesisDetailContent({
           </div>
 
           <div className="flex flex-wrap items-center gap-3 text-sm text-stone-600">
-            {revealed ? (
+            {!blind ? (
               <span className="flex items-center gap-1">
                 {hypothesis.source !== "human" ? (
                   <>
                     <Cpu className="h-4 w-4 text-indigo-700" />
                     <span className="font-medium text-indigo-700">
-                      {agentLabel(hypothesis.source, hypothesis.agentName)}
+                      {agentLabel(hypothesis.source, hypothesis.agentName, hypothesis.agentModel)}
                     </span>
                   </>
                 ) : (
@@ -215,6 +227,7 @@ export function HypothesisDetailContent({
               <Calendar className="h-4 w-4" />
               {fmtDate(hypothesis.submittedAt)}
             </span>
+            {!blind && <AuthorList authors={hypothesis.authors} />}
           </div>
           {hypothesis.problemStatement && (
             <p className="mt-2 text-sm text-stone-600">Problem: {hypothesis.problemStatement}</p>
@@ -246,7 +259,7 @@ export function HypothesisDetailContent({
                 <button
                   onClick={() => {
                     navigator.clipboard.writeText(
-                      generateHypothesisBibtex(hypothesis, {
+                      generateHypothesisBibtex(citationInput, {
                         accessedOn: new Date().toISOString().slice(0, 10),
                         doi: latestDoi?.citation,
                       }),
@@ -261,7 +274,7 @@ export function HypothesisDetailContent({
               </div>
               <div className="rounded-lg border border-stone-200 bg-stone-50 p-4">
                 <pre className="max-h-40 overflow-y-auto font-mono text-xs leading-relaxed whitespace-pre-wrap text-stone-700">
-                  {generateHypothesisBibtex(hypothesis, { doi: latestDoi?.citation })}
+                  {generateHypothesisBibtex(citationInput, { doi: latestDoi?.citation })}
                 </pre>
               </div>
             </div>
@@ -281,8 +294,10 @@ export function HypothesisDetailContent({
         {/* Live notice */}
         {!revealed && (
           <div className="mb-8 rounded-lg border border-amber-200 bg-amber-50/50 p-4 text-sm text-amber-700">
-            This hypothesis is currently live. Evidence, scores, and source identity will be
-            revealed once evaluation completes.
+            This hypothesis is currently live.{" "}
+            {blind
+              ? "Evidence, scores, authors and source will be revealed once evaluation completes."
+              : "Evidence and scores will be revealed once evaluation completes."}
           </div>
         )}
 
@@ -544,7 +559,9 @@ export function HypothesisDetailContent({
                   </div>
                 )}
                 {hExperiments.length > 0 ? (
-                  hExperiments.map((exp) => <ExperimentCard key={exp.id} experiment={exp} />)
+                  hExperiments.map((exp) => (
+                    <ExperimentCard key={exp.id} experiment={exp} blind={blind} />
+                  ))
                 ) : (
                   <p className="text-sm text-stone-600">No experiments yet.</p>
                 )}
@@ -813,7 +830,7 @@ function CommentThread({
   );
 }
 
-function ExperimentCard({ experiment }: { experiment: Experiment }) {
+function ExperimentCard({ experiment, blind }: { experiment: Experiment; blind: boolean }) {
   const t = EXP_TYPE_LABELS[experiment.type];
   const s = EXP_STATUS_LABELS[experiment.status];
   return (
@@ -827,9 +844,10 @@ function ExperimentCard({ experiment }: { experiment: Experiment }) {
         </span>
       </div>
       <p className="mb-1.5 text-sm font-medium text-stone-700">{experiment.datasetName}</p>
-      <div className="mb-1.5 flex gap-3 text-xs text-stone-600">
+      <div className="mb-1.5 flex flex-wrap gap-3 text-xs text-stone-600">
         <span>Started: {fmtDate(experiment.startedAt)}</span>
         {experiment.completedAt && <span>Completed: {fmtDate(experiment.completedAt)}</span>}
+        {!blind && <AuthorList authors={experiment.authors} iconClassName="h-3.5 w-3.5" />}
       </div>
       {experiment.results && <p className="text-sm text-stone-600">{experiment.results.summary}</p>}
       <div className="mt-4 flex flex-wrap gap-2">
@@ -842,6 +860,16 @@ function ExperimentCard({ experiment }: { experiment: Experiment }) {
           >
             <ExternalLink className="h-4 w-4" aria-hidden="true" />
             View study on OSF
+          </a>
+        )}
+        {experiment.registrationDoi && (
+          <a
+            href={doiUrl(experiment.registrationDoi)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center px-1 py-2 font-mono text-xs text-stone-600 hover:text-stone-900 hover:underline"
+          >
+            DOI {experiment.registrationDoi}
           </a>
         )}
         <Link

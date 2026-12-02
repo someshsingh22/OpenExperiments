@@ -76,6 +76,8 @@ function experiment(overrides: Row = {}): Row {
     startedAt: 100,
     completedAt: null,
     osfLink: null,
+    registrationDoi: null,
+    authors: "[]",
     submittedBy: "author",
     version: 1,
     createdAt: 100,
