@@ -186,7 +186,7 @@ describe("arena request and mutation guards", () => {
     expect(api.getStarsBatch).toHaveBeenCalledExactlyOnceWith(["a", "b"]);
     auth.user = { id: "user-1" };
     await flush();
-    await button("A is better")();
+    await button("Test A")();
     await flush();
     expect(api.castVote).toHaveBeenCalledExactlyOnceWith("match-1", "a");
     expect(api.getArenaRankings).toHaveBeenCalledTimes(2);
@@ -294,7 +294,7 @@ describe("arena request and mutation guards", () => {
     });
     render();
     await flush();
-    await button("A is better")();
+    await button("Test A")();
     await flush();
     api.getMatchup.mockResolvedValueOnce({
       data: { ...matchup, id: "match-2", hypothesisA: { ...matchup.hypothesisA, id: "c" } },
@@ -319,7 +319,7 @@ describe("arena request and mutation guards", () => {
     });
     render();
     await flush();
-    await button("B is better")();
+    await button("Test B")();
     await flush();
     initial.resolve({
       data: [
@@ -335,12 +335,12 @@ describe("arena request and mutation guards", () => {
     render();
     await flush();
     api.getArenaRankings.mockRejectedValueOnce(new Error("rankings offline"));
-    await button("Tie")();
+    await button("Both equally")();
     await flush();
     expect(text()).toContain("Initial ranking");
     expect(text()).toContain("Could not refresh rankings: rankings offline");
     expect(text()).toContain("Next matchup");
-    expect(text()).not.toContain("A is better");
+    expect(text()).not.toContain("Test A");
     await button("Retry rankings")();
     await flush();
     expect(text()).not.toContain("rankings offline");
@@ -352,7 +352,7 @@ describe("arena request and mutation guards", () => {
     api.getArenaRankings.mockReturnValueOnce(initial.promise);
     render();
     await flush();
-    await button("Tie")();
+    await button("Both equally")();
     await flush();
     initial.reject(new Error("stale rankings failure"));
     await flush();
@@ -364,7 +364,7 @@ describe("arena request and mutation guards", () => {
   it("preserves voted results on failed Next, locks duplicate loads, and retries a new matchup", async () => {
     render();
     await flush();
-    const oldVote = button("A is better");
+    const oldVote = button("Test A");
     await oldVote();
     await flush();
     const next = deferred<{ data: typeof matchup }>();
@@ -377,13 +377,13 @@ describe("arena request and mutation guards", () => {
     await flush();
     expect(text()).toContain("Agent B");
     expect(text()).toContain("Could not load matchup: matchup offline");
-    expect(text()).not.toContain("A is better");
+    expect(text()).not.toContain("Test A");
     api.getMatchup.mockResolvedValueOnce({
       data: { ...matchup, id: "match-2", hypothesisA: { ...matchup.hypothesisA, id: "c" } },
     });
     await button("Retry matchup")();
     await flush();
-    expect(text()).toContain("A is better");
+    expect(text()).toContain("Test A");
     expect(text()).not.toContain("Agent B");
     expect(api.getStarsBatch).toHaveBeenLastCalledWith(["c", "b"]);
     await oldVote();
@@ -398,7 +398,7 @@ describe("arena request and mutation guards", () => {
     expect(text()).not.toContain("No matchups available.");
     await button("Retry matchup")();
     await flush();
-    expect(text()).toContain("A is better");
+    expect(text()).toContain("Test A");
   });
 
   it("locks duplicate votes synchronously and permits retry only after a failed submission", async () => {
@@ -406,7 +406,7 @@ describe("arena request and mutation guards", () => {
     api.castVote.mockReturnValueOnce(vote.promise);
     render();
     await flush();
-    const submit = button("Both weak");
+    const submit = button("Neither");
     const first = submit();
     await submit();
     expect(api.castVote).toHaveBeenCalledExactlyOnceWith("match-1", "both_weak");
@@ -414,7 +414,7 @@ describe("arena request and mutation guards", () => {
     await first;
     await flush();
     expect(text()).toContain("vote offline");
-    await button("Both weak")();
+    await button("Neither")();
     await flush();
     expect(api.castVote).toHaveBeenCalledTimes(2);
     expect(text()).toContain("Next matchup");
@@ -423,7 +423,7 @@ describe("arena request and mutation guards", () => {
   it("mutually excludes matchup loads and votes even through stale event callbacks", async () => {
     render();
     await flush();
-    await button("A is better")();
+    await button("Test A")();
     await flush();
     const load = button("Next matchup");
     api.getMatchup.mockResolvedValueOnce({ data: { ...matchup, id: "match-2" } });
@@ -431,7 +431,7 @@ describe("arena request and mutation guards", () => {
     await flush();
     const vote = deferred<{ data: { totalVotes: number } }>();
     api.castVote.mockReturnValueOnce(vote.promise);
-    const submit = button("Tie");
+    const submit = button("Both equally");
     const pendingVote = submit();
     load();
     expect(api.getMatchup).toHaveBeenCalledTimes(2);
@@ -451,7 +451,7 @@ describe("arena request and mutation guards", () => {
     api.castVote.mockRejectedValueOnce(new Error("Already voted"));
     render();
     await flush();
-    const vote = button("B is better");
+    const vote = button("Test B");
     await vote();
     await flush();
     expect(text()).toContain("Next matchup");

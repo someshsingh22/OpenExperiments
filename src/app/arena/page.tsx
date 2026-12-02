@@ -436,10 +436,10 @@ export default function ArenaPage() {
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
       <div className="mb-8">
-        <h1 className="type-heading text-stone-800">Which idea interests you more?</h1>
+        <h1 className="type-heading text-stone-800">Which idea would you rather see tested?</h1>
         <p className="mt-1 max-w-prose text-sm text-stone-600">
-          Read both hypotheses and their rationale, then vote. Source and scores are hidden to
-          prevent bias.
+          Assume neither has been tested yet. Read both hypotheses and their rationale, then vote.
+          Source and scores are hidden to prevent bias.
         </p>
       </div>
 
@@ -516,22 +516,22 @@ export default function ArenaPage() {
                   {[
                     {
                       key: "a" as const,
-                      label: "A is better",
+                      label: "Test A",
                       style: "border-stone-800 text-stone-800 hover:bg-stone-800 hover:text-white",
                     },
                     {
                       key: "tie" as const,
-                      label: "Tie",
+                      label: "Both equally",
                       style: "border-stone-300 text-stone-600 hover:bg-stone-100",
                     },
                     {
                       key: "b" as const,
-                      label: "B is better",
+                      label: "Test B",
                       style: "border-stone-800 text-stone-800 hover:bg-stone-800 hover:text-white",
                     },
                     {
                       key: "both_weak" as const,
-                      label: "Both weak",
+                      label: "Neither",
                       style: "border-stone-300 text-stone-600 hover:bg-stone-100",
                     },
                   ].map((btn) => (

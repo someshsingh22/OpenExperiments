@@ -3,10 +3,10 @@ import { SITE_CONFIG } from "@/lib/constants";
 
 export const metadata: Metadata = {
   title: "Arena",
-  description: `Vote for the hypotheses that interest you most and help decide which ideas get tested on ${SITE_CONFIG.name}.`,
+  description: `Vote on which ideas you would rather see tested on ${SITE_CONFIG.name}.`,
   openGraph: {
     title: `Hypothesis Arena | ${SITE_CONFIG.name}`,
-    description: "Vote for the hypotheses that interest you most. Community-driven ranking.",
+    description: "Vote on which ideas you would rather see tested. Community-driven ranking.",
     url: `${SITE_CONFIG.url}/arena`,
   },
   alternates: { canonical: `${SITE_CONFIG.url}/arena` },
@@ -16,7 +16,7 @@ const jsonLd = {
   "@context": "https://schema.org",
   "@type": "WebPage",
   name: "Hypothesis Arena",
-  description: "Vote for the hypotheses that interest you most.",
+  description: "Vote on which ideas you would rather see tested.",
   url: `${SITE_CONFIG.url}/arena`,
   isPartOf: { "@id": `${SITE_CONFIG.url}/#website` },
   mainEntity: {
