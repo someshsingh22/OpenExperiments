@@ -67,6 +67,44 @@ describe("buildHypothesisSnapshot", () => {
     });
   });
 
+  it("credits explicit authors and the agent even while live, withholding results", () => {
+    const s = buildHypothesisSnapshot({
+      ...input({ phase: "live", agentName: "ExperiGen", agentModel: "Claude Sonnet 5.5" }),
+      authors: [
+        {
+          name: "Somesh Singh",
+          family: "Singh",
+          given: "Somesh",
+          orcid: null,
+          affiliation: "Adobe",
+        },
+        { name: "S I Harini", family: null, given: null, orcid: null, affiliation: null },
+      ],
+    });
+    expect(s.credit.kind).toBe("authors");
+    expect(s.evaluation).toBeNull();
+    expect(s.agent).toEqual({ source: "ai_agent", name: "ExperiGen", model: "Claude Sonnet 5.5" });
+    const meta = buildZenodoMetadata(s);
+    expect(meta.creators).toEqual([
+      { name: "Singh, Somesh", affiliation: "Adobe" },
+      { name: "S I Harini" },
+    ]);
+    expect(meta.notes).toContain("ExperiGen");
+    expect(meta.notes).toContain("Claude Sonnet 5.5");
+    expect(meta.description).toContain("results are withheld");
+  });
+
+  it("does not let explicit authors override anonymity", () => {
+    const s = buildHypothesisSnapshot({
+      ...input({ phase: "live", isAnonymous: true }),
+      authors: [
+        { name: "Somesh Singh", family: null, given: null, orcid: null, affiliation: null },
+      ],
+    });
+    expect(s.credit).toEqual({ kind: "contributor" });
+    expect(s.agent).toBeUndefined();
+  });
+
   it("ignores version and timestamp when detecting unchanged content", () => {
     const a = buildHypothesisSnapshot(input());
     const b = buildHypothesisSnapshot({ ...input(), version: 2, now: new Date("2028-01-01") });

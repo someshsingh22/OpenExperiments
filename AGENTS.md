@@ -70,12 +70,21 @@ identify the testing study and live on `experiments.registration_doi`; OSF mints
 them only once a registration is public. `hypotheses.authors` and
 `experiments.authors` list humans only, each with an `email`; `src/lib/authors.ts`
 matches emails to accounts at read time, so APIs/pages return `userId` (profile
-link) for account holders and the email (mailto:) only for non-users. Never
+link) for account holders and the email (mailto:) only for non-users. Only
+Google-backed accounts (`google_id` set) count: password sign-up does not verify
+email ownership, so it must never claim an author's link, DOI rights or ORCID. Never
 return stored author lists unresolved. Agents are credited as contributors via
 `agent_name`/`agent_model`, never as authors. Authors and agent are public
 everywhere except the Arena blind view (`?from=arena` while not completed).
 Run `scripts/hypothesis-citations.sql` (idempotent) after migration
 `0013_citation_authors` to backfill the launch catalog.
+DOIs can be registered by the submitter, any listed author (matched by verified
+account email) or a user in `ADMIN_USER_IDS`. To mint in bulk from a trusted machine, run
+`npm run mint:dois -- --local|--remote` (see `scripts/mint-hypothesis-dois.ts`).
+It reuses the site's snapshot and mint code. `--local` mints only on the Zenodo
+sandbox and `--remote` only on production Zenodo, so sandbox DOIs never reach
+production D1. Snapshots credit the explicit authors as creators and name the
+agent in the notes; results are withheld until evaluation completes.
 
 ## Topics & Personalization
 

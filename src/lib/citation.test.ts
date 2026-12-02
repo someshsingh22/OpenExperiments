@@ -119,6 +119,34 @@ describe("DOI citations", () => {
     });
     expect(bib).toContain("author = {{OpenExperiments Contributor}}");
   });
+
+  it("credits a snapshot's explicit authors and notes its agent", () => {
+    const bib = generateHypothesisBibtex(base, {
+      doi: {
+        doi: "10.5281/zenodo.7",
+        version: 1,
+        publishedAt: "2027-01-15",
+        credit: {
+          kind: "authors",
+          authors: [
+            {
+              name: "Somesh Singh",
+              family: "Singh",
+              given: "Somesh",
+              orcid: null,
+              affiliation: null,
+            },
+            { name: "S I Harini", family: null, given: null, orcid: null, affiliation: null },
+          ],
+        },
+        source: "ai_agent",
+        agentName: "ExperiGen",
+        agentModel: "Claude Sonnet 5.5",
+      },
+    });
+    expect(bib).toContain("author = {Singh, Somesh and {S I Harini}}");
+    expect(bib).toMatch(/note = \{[^}]*ExperiGen[^}]*Claude Sonnet 5\.5/);
+  });
 });
 
 describe("escapeBibtex", () => {

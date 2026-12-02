@@ -19,9 +19,19 @@ export interface HypothesisCitationInput {
   authors?: Pick<CitationAuthor, "name" | "family" | "given">[] | null;
 }
 
-/** Who a frozen DOI snapshot credits. Mirrors the Zenodo creator that was registered. */
+/** A credited person in a frozen DOI snapshot. Never carries an email. */
+export interface SnapshotPerson {
+  name: string;
+  family: string | null;
+  given: string | null;
+  orcid: string | null;
+  affiliation: string | null;
+}
+
+/** Who a frozen DOI snapshot credits. Mirrors the Zenodo creators that were registered. */
 export type SnapshotCredit =
   | { kind: "person"; name: string; orcid: string | null; affiliation: string | null }
+  | { kind: "authors"; authors: SnapshotPerson[] }
   | { kind: "contributor" }
   | { kind: "anonymous" };
 
@@ -32,9 +42,10 @@ export interface DoiCitation {
   /** YYYY-MM-DD */
   publishedAt: string;
   credit: SnapshotCredit;
-  /** Present only when the snapshot was taken after the source was revealed. */
+  /** Present when the snapshot credits explicit authors or was taken after the reveal. */
   source: Source | null;
   agentName: string | null;
+  agentModel?: string | null;
 }
 
 export const CONTRIBUTOR_PLACEHOLDER = `${SITE_CONFIG.name} Contributor`;
@@ -73,10 +84,21 @@ export function toFamilyGiven(name: string): string {
   return split === -1 ? clean : `${clean.slice(split + 1)}, ${clean.slice(0, split)}`;
 }
 
-/** Creator name as registered with Zenodo/DataCite. */
+function personName(p: Pick<SnapshotPerson, "name" | "family" | "given">): string {
+  if (!p.family) return p.name.trim();
+  return p.given ? `${p.family}, ${p.given}` : p.family;
+}
+
+/** Creator names as registered with Zenodo/DataCite, in order. */
+export function creditNames(credit: SnapshotCredit): string[] {
+  if (credit.kind === "authors") return credit.authors.map(personName);
+  if (credit.kind === "person") return [toFamilyGiven(credit.name)];
+  return [credit.kind === "anonymous" ? "Anonymous" : CONTRIBUTOR_PLACEHOLDER];
+}
+
+/** All creators as one display string. */
 export function creditName(credit: SnapshotCredit): string {
-  if (credit.kind === "person") return toFamilyGiven(credit.name);
-  return credit.kind === "anonymous" ? "Anonymous" : CONTRIBUTOR_PLACEHOLDER;
+  return creditNames(credit).join("; ");
 }
 
 /** Plain-text authors for HTML meta tags and JSON-LD; empty when no person can be credited. */
@@ -101,7 +123,7 @@ export function citationAuthorName(
 
 // BibTeX splits names on " and " and treats commas as "Last, First"; brace
 // such names (and non-person names) so they are kept verbatim.
-function bibtexPerson(a: Pick<CitationAuthor, "name" | "family" | "given">): string {
+function bibtexPerson(a: { name: string; family?: string | null; given?: string | null }): string {
   if (a.family) {
     const name = a.given ? `${a.family}, ${a.given}` : a.family;
     return /\band\b/i.test(name) ? `{${escapeBibtex(name)}}` : escapeBibtex(name);
@@ -122,6 +144,7 @@ function bibtexAuthor(h: HypothesisCitationInput): string {
 }
 
 function bibtexCreditAuthor(credit: SnapshotCredit): string {
+  if (credit.kind === "authors") return credit.authors.map(bibtexPerson).join(" and ");
   if (credit.kind !== "person") return `{${creditName(credit)}}`;
   // Already "Family, Given", which BibTeX parses natively.
   const name = creditName(credit);
@@ -185,7 +208,7 @@ export function generateHypothesisBibtex(
 
   const doi = options.doi;
   if (doi) {
-    const note = aiNote(doi.source, doi.agentName);
+    const note = aiNote(doi.source, doi.agentName, doi.agentModel);
     return renderEntry(`${key}_v${doi.version}`, [
       title,
       ["author", `{${bibtexCreditAuthor(doi.credit)}}`],
