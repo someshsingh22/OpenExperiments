@@ -76,6 +76,13 @@ return stored author lists unresolved. Agents are credited as contributors via
 everywhere except the Arena blind view (`?from=arena` while not completed).
 Run `scripts/hypothesis-citations.sql` (idempotent) after migration
 `0013_citation_authors` to backfill the launch catalog.
+DOIs can be registered by the submitter, any listed author (matched by account
+email) or a user in `ADMIN_USER_IDS`. To mint in bulk from a trusted machine, run
+`npm run mint:dois -- --local|--remote` (see `scripts/mint-hypothesis-dois.ts`).
+It reuses the site's snapshot and mint code. `--local` mints only on the Zenodo
+sandbox and `--remote` only on production Zenodo, so sandbox DOIs never reach
+production D1. Snapshots credit the explicit authors as creators and name the
+agent in the notes; results are withheld until evaluation completes.
 
 ## Topics & Personalization
 

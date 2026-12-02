@@ -2,9 +2,11 @@ import { SITE_CONFIG } from "@/lib/constants";
 import {
   agentDisclosure,
   creditName,
+  creditNames,
   hypothesisUrl,
   type DoiCitation,
   type SnapshotCredit,
+  type SnapshotPerson,
 } from "@/lib/citation";
 import type { Source } from "@/lib/types";
 
@@ -44,6 +46,13 @@ export interface SnapshotEvaluation {
   experiments: SnapshotExperiment[];
 }
 
+/** The AI agent credited as a contributor (never a creator). */
+export interface SnapshotAgent {
+  source: "ai_agent" | "human_agent";
+  name: string | null;
+  model: string | null;
+}
+
 /** Frozen, self-describing record uploaded to Zenodo as hypothesis.json. */
 export interface HypothesisSnapshot {
   schema: typeof SNAPSHOT_SCHEMA;
@@ -52,6 +61,8 @@ export interface HypothesisSnapshot {
   url: string;
   license: typeof SNAPSHOT_LICENSE;
   credit: SnapshotCredit;
+  /** Disclosed whenever identity is public: explicit authors, or after the reveal. */
+  agent?: SnapshotAgent | null;
   hypothesis: {
     id: string;
     statement: string;
@@ -80,6 +91,7 @@ export interface SnapshotInput {
     status: string;
     source: string;
     agentName: string | null;
+    agentModel?: string | null;
     isAnonymous: boolean;
     citations: string[];
     winRate: number | null;
@@ -89,6 +101,8 @@ export interface SnapshotInput {
     effectSize: number | null;
   };
   author: { name: string | null; orcid: string | null; affiliation: string | null };
+  /** Explicit human authors (resolved, without emails). Credited even while live. */
+  authors?: SnapshotPerson[];
   experiments: SnapshotExperiment[];
 }
 
@@ -108,20 +122,42 @@ export function buildHypothesisSnapshot(input: SnapshotInput): HypothesisSnapsho
   const h = input.hypothesis;
   const revealed = h.phase === "completed";
   const name = input.author.name?.trim();
+  const authors = (input.authors ?? [])
+    .filter((a) => a.name.trim())
+    .map((a) => ({
+      name: a.name.trim(),
+      family: a.family?.trim() || null,
+      given: a.given?.trim() || null,
+      orcid: normalizeOrcid(a.orcid),
+      affiliation: a.affiliation?.trim() || null,
+    }));
+  const isAgent = h.source === "ai_agent" || h.source === "human_agent";
 
-  // While live, any identity (even "Anonymous") would hint at the hidden source.
-  const credit: SnapshotCredit = !revealed
-    ? { kind: "contributor" }
-    : h.isAnonymous
-      ? { kind: "anonymous" }
-      : name
-        ? {
-            kind: "person",
-            name,
-            orcid: normalizeOrcid(input.author.orcid),
-            affiliation: input.author.affiliation?.trim() || null,
-          }
-        : { kind: "contributor" };
+  // Explicit authors are public, so they are credited even while live. Otherwise,
+  // while live, any identity (even "Anonymous") would hint at the hidden source.
+  const credit: SnapshotCredit =
+    authors.length && !h.isAnonymous
+      ? { kind: "authors", authors }
+      : !revealed
+        ? { kind: "contributor" }
+        : h.isAnonymous
+          ? { kind: "anonymous" }
+          : name
+            ? {
+                kind: "person",
+                name,
+                orcid: normalizeOrcid(input.author.orcid),
+                affiliation: input.author.affiliation?.trim() || null,
+              }
+            : { kind: "contributor" };
+  const agent: SnapshotAgent | null =
+    isAgent && (credit.kind === "authors" || revealed)
+      ? {
+          source: h.source as SnapshotAgent["source"],
+          name: h.agentName?.trim() || null,
+          model: h.agentModel?.trim() || null,
+        }
+      : null;
 
   return {
     schema: SNAPSHOT_SCHEMA,
@@ -130,6 +166,7 @@ export function buildHypothesisSnapshot(input: SnapshotInput): HypothesisSnapsho
     url: hypothesisUrl(h.id),
     license: SNAPSHOT_LICENSE,
     credit,
+    ...(agent ? { agent } : {}),
     hypothesis: {
       id: h.id,
       statement: h.statement.trim(),
@@ -171,8 +208,9 @@ export function doiCitationFromSnapshot(s: HypothesisSnapshot, doi: string): Doi
     version: s.version,
     publishedAt: s.snapshotAt.slice(0, 10),
     credit: s.credit,
-    source: s.evaluation?.source ?? null,
-    agentName: s.evaluation?.agentName ?? null,
+    source: s.agent?.source ?? s.evaluation?.source ?? null,
+    agentName: s.agent ? s.agent.name : (s.evaluation?.agentName ?? null),
+    agentModel: s.agent?.model ?? null,
   };
 }
 
@@ -222,11 +260,14 @@ export function buildZenodoMetadata(
   options: { community?: string | null } = {},
 ): ZenodoMetadata {
   const h = s.hypothesis;
-  const creator: ZenodoMetadata["creators"][number] = { name: creditName(s.credit) };
-  if (s.credit.kind === "person") {
-    if (s.credit.orcid) creator.orcid = s.credit.orcid;
-    if (s.credit.affiliation) creator.affiliation = s.credit.affiliation;
-  }
+  const people =
+    s.credit.kind === "authors" ? s.credit.authors : s.credit.kind === "person" ? [s.credit] : [];
+  const creators: ZenodoMetadata["creators"] = creditNames(s.credit).map((name, i) => {
+    const creator: ZenodoMetadata["creators"][number] = { name };
+    if (people[i]?.orcid) creator.orcid = people[i].orcid;
+    if (people[i]?.affiliation) creator.affiliation = people[i].affiliation;
+    return creator;
+  });
 
   const description = [
     h.problemStatement && `<p><strong>Problem:</strong> ${escapeHtml(h.problemStatement)}</p>`,
@@ -236,7 +277,9 @@ export function buildZenodoMetadata(
       `The living page, with later discussion and results, is <a href="${escapeHtml(s.url)}">${escapeHtml(s.url)}</a>.</p>`,
     s.evaluation
       ? `<p>Includes evaluation status (${escapeHtml(s.evaluation.status)}) and ${s.evaluation.experiments.length} experiment(s); see hypothesis.json.</p>`
-      : `<p>Captured during blind evaluation, so the author, source and results are withheld.</p>`,
+      : s.agent || s.credit.kind === "authors"
+        ? `<p>Captured before evaluation completed, so results are withheld.</p>`
+        : `<p>Captured during blind evaluation, so the author, source and results are withheld.</p>`,
   ]
     .filter(Boolean)
     .join("");
@@ -263,7 +306,7 @@ export function buildZenodoMetadata(
     publication_type: "other",
     publication_date: s.snapshotAt.slice(0, 10),
     title: h.statement,
-    creators: [creator],
+    creators,
     description,
     access_right: "open",
     license: SNAPSHOT_LICENSE,
@@ -273,7 +316,9 @@ export function buildZenodoMetadata(
     language: "eng",
     prereserve_doi: true,
   };
-  const disclosure = agentDisclosure(s.evaluation?.source ?? null, s.evaluation?.agentName);
+  const disclosure = s.agent
+    ? agentDisclosure(s.agent.source, s.agent.name, s.agent.model)
+    : agentDisclosure(s.evaluation?.source ?? null, s.evaluation?.agentName);
   if (disclosure) metadata.notes = `${escapeHtml(disclosure)}.`;
   if (options.community) metadata.communities = [{ identifier: options.community }];
   return metadata;
@@ -296,6 +341,9 @@ export function renderSnapshotMarkdown(s: HypothesisSnapshot): string {
     `# ${h.statement}`,
     "",
     `- Credited to: ${creditName(s.credit)}`,
+    ...(s.agent
+      ? [`- AI contributor: ${agentDisclosure(s.agent.source, s.agent.name, s.agent.model)}`]
+      : []),
     `- Submitted to ${SITE_CONFIG.name}: ${h.submittedAt}`,
     `- Snapshot: version ${s.version}, ${s.snapshotAt}`,
     `- Living page: ${s.url}`,
@@ -319,7 +367,9 @@ export function renderSnapshotMarkdown(s: HypothesisSnapshot): string {
     lines.push(
       "## Evaluation",
       "",
-      "Captured during blind evaluation: the author, source and results are withheld.",
+      s.agent || s.credit.kind === "authors"
+        ? "Captured before evaluation completed: results are withheld."
+        : "Captured during blind evaluation: the author, source and results are withheld.",
       "",
     );
   } else {

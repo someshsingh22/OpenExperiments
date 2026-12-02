@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import type { getDB } from "@/db";
 import {
   datasets,
@@ -11,6 +11,7 @@ import {
 import {
   buildHypothesisSnapshot,
   doiCitationFromSnapshot,
+  snapshotContentKey,
   type HypothesisSnapshot,
 } from "@/lib/doi-snapshot";
 import type { HypothesisDoiPending, HypothesisDoiVersion } from "@/lib/types";
@@ -55,6 +56,109 @@ export async function getLatestDoiVersion(
 
 type HypothesisRow = typeof hypotheses.$inferSelect;
 
+/** Comma-separated user ids allowed to register DOIs for any hypothesis. */
+export function doiAdminIds(env: { ADMIN_USER_IDS?: string }): Set<string> {
+  return new Set(
+    (env.ADMIN_USER_IDS ?? "")
+      .split(",")
+      .map((id) => id.trim())
+      .filter(Boolean),
+  );
+}
+
+/** The submitter, any listed author (matched by account email) or an admin. */
+export function canRegisterDoi(
+  h: Pick<HypothesisRow, "submittedBy" | "authors">,
+  user: { id: string; email: string | null } | null,
+  adminIds: Set<string>,
+): boolean {
+  if (!user) return false;
+  if (h.submittedBy === user.id || adminIds.has(user.id)) return true;
+  const email = user.email?.trim().toLowerCase();
+  return !!email && h.authors.some((a) => a.email?.trim().toLowerCase() === email);
+}
+
+export type DoiRequestResult =
+  | { kind: "queued"; row: HypothesisDoiRow }
+  | { kind: "in_progress"; row: HypothesisDoiRow }
+  | { kind: "busy" }
+  | { kind: "unchanged"; version: number };
+
+/**
+ * Creates (or resets for retry) the pending row for the next DOI version. The
+ * caller then mints it with processHypothesisDoi. Authorization is the caller's job.
+ */
+export async function requestHypothesisDoi(
+  db: DB,
+  h: HypothesisRow,
+  requestedBy: string,
+): Promise<DoiRequestResult> {
+  const rows = await db
+    .select()
+    .from(hypothesisDois)
+    .where(eq(hypothesisDois.hypothesisId, h.id))
+    .orderBy(asc(hypothesisDois.version));
+  const now = Math.floor(Date.now() / 1000);
+  const unfinished = rows.find((r) => r.status !== "published");
+
+  if (unfinished) {
+    if (unfinished.status === "pending" && (unfinished.lockedUntil ?? 0) >= now) {
+      return { kind: "in_progress", row: unfinished };
+    }
+    // Nothing is published for this version yet, so refresh its content on retry.
+    const snapshot = await buildSnapshotForHypothesis(db, h, unfinished.version, new Date());
+    const [retry] = await db
+      .update(hypothesisDois)
+      .set({
+        status: "pending",
+        snapshot: JSON.stringify(snapshot),
+        attempts: 0,
+        lastError: null,
+        lockedUntil: null,
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(hypothesisDois.id, unfinished.id),
+          ne(hypothesisDois.status, "published"),
+          or(isNull(hypothesisDois.lockedUntil), lt(hypothesisDois.lockedUntil, now)),
+        ),
+      )
+      .returning();
+    return retry ? { kind: "queued", row: retry } : { kind: "busy" };
+  }
+
+  const latest = rows.at(-1);
+  const snapshot = await buildSnapshotForHypothesis(db, h, (latest?.version ?? 0) + 1, new Date());
+  if (
+    latest &&
+    snapshotContentKey(JSON.parse(latest.snapshot) as HypothesisSnapshot) ===
+      snapshotContentKey(snapshot)
+  ) {
+    return { kind: "unchanged", version: latest.version };
+  }
+
+  try {
+    const [inserted] = await db
+      .insert(hypothesisDois)
+      .values({
+        id: crypto.randomUUID(),
+        hypothesisId: h.id,
+        version: snapshot.version,
+        status: "pending",
+        requestedBy,
+        snapshot: JSON.stringify(snapshot),
+        createdAt: now,
+        updatedAt: now,
+      })
+      .returning();
+    return { kind: "queued", row: inserted };
+  } catch {
+    // Unique (hypothesis, version): a concurrent request created this version.
+    return { kind: "busy" };
+  }
+}
+
 /** Reads everything a snapshot needs. Evaluation data is only loaded once revealed. */
 export async function buildSnapshotForHypothesis(
   db: DB,
@@ -63,7 +167,10 @@ export async function buildSnapshotForHypothesis(
   now: Date,
 ): Promise<HypothesisSnapshot> {
   const revealed = h.phase === "completed";
-  const [authorRows, experimentRows] = await Promise.all([
+  const authorEmails = [
+    ...new Set(h.authors.map((a) => a.email?.trim().toLowerCase()).filter((e): e is string => !!e)),
+  ];
+  const [authorRows, experimentRows, accountRows] = await Promise.all([
     h.submittedBy
       ? db
           .select({ name: users.name, orcid: users.orcid, affiliation: users.affiliation })
@@ -79,7 +186,25 @@ export async function buildSnapshotForHypothesis(
           .leftJoin(datasets, eq(datasets.id, experiments.datasetId))
           .where(eq(experiments.hypothesisId, h.id))
       : Promise.resolve([]),
+    authorEmails.length
+      ? db
+          .select({ email: users.email, orcid: users.orcid, affiliation: users.affiliation })
+          .from(users)
+          .where(inArray(sql`lower(${users.email})`, authorEmails))
+      : Promise.resolve([]),
   ]);
+  // Account holders contribute their ORCID and affiliation; emails never enter the snapshot.
+  const accounts = new Map(accountRows.map((r) => [r.email?.toLowerCase(), r]));
+  const authors = h.authors.map((a) => {
+    const account = a.email ? accounts.get(a.email.trim().toLowerCase()) : undefined;
+    return {
+      name: a.name,
+      family: a.family ?? null,
+      given: a.given ?? null,
+      orcid: account?.orcid ?? null,
+      affiliation: account?.affiliation ?? null,
+    };
+  });
   const isoDate = (seconds: number) => new Date(seconds * 1000).toISOString().slice(0, 10);
 
   return buildHypothesisSnapshot({
@@ -96,6 +221,7 @@ export async function buildSnapshotForHypothesis(
       status: h.status,
       source: h.source,
       agentName: h.agentName,
+      agentModel: h.agentModel,
       isAnonymous: h.isAnonymous === 1,
       citations: h.citationDois,
       winRate: h.winRate,
@@ -105,6 +231,7 @@ export async function buildSnapshotForHypothesis(
       effectSize: h.effectSize,
     },
     author: authorRows[0] ?? { name: null, orcid: null, affiliation: null },
+    authors,
     experiments: experimentRows.map(({ e, r, datasetUrl }) => ({
       id: e.id,
       type: e.type,
