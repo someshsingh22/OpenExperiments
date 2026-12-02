@@ -4,6 +4,7 @@ import { getDB } from "@/db";
 import { getSession, requireSession } from "@/lib/auth";
 import { loadUserInterests, saveUserInterests, validateInterestInput } from "@/lib/interests";
 import { enforceRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
+import { rejectBearer } from "@/lib/agent";
 
 const PRIVATE = { "Cache-Control": "private, no-store" };
 
@@ -17,6 +18,8 @@ export async function GET(request: Request) {
 }
 
 export async function PUT(request: Request) {
+  const denied = rejectBearer(request);
+  if (denied) return denied;
   const limited = await enforceRateLimit(request, RATE_LIMITS.write);
   if (limited) return limited;
   const user = await getSession(request);

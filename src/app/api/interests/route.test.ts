@@ -168,6 +168,18 @@ describe("interests API", () => {
     expect((await put({ topics: ["humor"] })).status).toBe(401);
   });
 
+  it("rejects agent bearer tokens on writes", async () => {
+    auth.viewer = { id: "u1" };
+    const response = await PUT(
+      new Request("https://example.test/api/interests", {
+        method: "PUT",
+        headers: { Authorization: "Bearer oe_test", "Content-Type": "application/json" },
+        body: JSON.stringify({ topics: ["humor"], intents: [], source: "profile" }),
+      }),
+    );
+    expect(response.status).toBe(403);
+  });
+
   it("rejects topics outside the active vocabulary", async () => {
     auth.viewer = { id: "u1" };
     const response = await put({ topics: ["retired"] });
