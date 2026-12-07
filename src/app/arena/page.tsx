@@ -2,8 +2,15 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
-import { Star, Share2, Copy, Twitter, Linkedin, Brain, Cpu } from "lucide-react";
-import { getArenaRankings, getMatchup, castVote, toggleStar, getStarsBatch } from "@/lib/api";
+import { Star, Share2, Copy, Twitter, Linkedin, Brain, Cpu, Check } from "lucide-react";
+import {
+  getArenaRankings,
+  getMatchup,
+  getProblemStatements,
+  castVote,
+  toggleStar,
+  getStarsBatch,
+} from "@/lib/api";
 import { useAuth } from "@/components/auth-provider";
 import { DomainTag } from "@/components/domain-tag";
 import type { Domain } from "@/lib/types";
@@ -157,6 +164,12 @@ export default function ArenaPage() {
   const [matchupError, setMatchupError] = useState("");
   const [rankingsError, setRankingsError] = useState("");
   const [rankingsRefreshing, setRankingsRefreshing] = useState(false);
+  const [selectedDomains, setSelectedDomains] = useState<string[]>([]);
+  const currentDomains = useRef<string[]>([]);
+  const [domains, setDomains] = useState(["persuasion", "memorability"]);
+  const [filtersLoading, setFiltersLoading] = useState(true);
+  const [filtersError, setFiltersError] = useState("");
+  const catalogRequest = useRef(0);
   const mounted = useRef(false);
   const matchupRequest = useRef(0);
   const rankingsRequest = useRef(0);
@@ -180,6 +193,7 @@ export default function ArenaPage() {
       starsRequest,
       voteRequest,
       accountGeneration,
+      catalogRequest,
     ];
     const locks = starLocks.current;
     return () => {
@@ -199,7 +213,7 @@ export default function ArenaPage() {
     setLoading(true);
     setMatchupError("");
     try {
-      const res = await getMatchup();
+      const res = await getMatchup({ domains: currentDomains.current });
       if (!isCurrent()) return;
       currentMatchupId.current = res.data?.id ?? null;
       voted.current = false;
@@ -217,6 +231,42 @@ export default function ArenaPage() {
       }
     }
   }, []);
+
+  const loadFilters = useCallback(async () => {
+    const request = ++catalogRequest.current;
+    const isCurrent = () => mounted.current && request === catalogRequest.current;
+    setFiltersLoading(true);
+    setFiltersError("");
+    try {
+      const res = await getProblemStatements();
+      if (isCurrent()) {
+        setDomains([
+          ...new Set(["persuasion", "memorability", ...res.data.map((ps) => ps.domain)]),
+        ]);
+      }
+    } catch (err) {
+      if (isCurrent()) {
+        setFiltersError(err instanceof Error ? err.message : "Failed to load domains");
+      }
+    } finally {
+      if (isCurrent()) setFiltersLoading(false);
+    }
+  }, []);
+
+  const changeDomains = (next: string[]) => {
+    if (voteLock.current) return;
+    currentDomains.current = next;
+    setSelectedDomains(next);
+    // Supersede any in-flight matchup and prevent votes through old callbacks.
+    matchupRequest.current++;
+    matchupLock.current = false;
+    currentMatchupId.current = null;
+    voted.current = false;
+    setMatchup(null);
+    setHasVoted(false);
+    setVoteError("");
+    void loadMatchup();
+  };
 
   const refreshRankings = useCallback(async () => {
     const request = ++rankingsRequest.current;
@@ -238,7 +288,8 @@ export default function ArenaPage() {
   useEffect(() => {
     void loadMatchup();
     void refreshRankings();
-  }, [loadMatchup, refreshRankings]);
+    void loadFilters();
+  }, [loadMatchup, refreshRankings, loadFilters]);
 
   useEffect(() => {
     starAccount.current = userId;
@@ -443,6 +494,69 @@ export default function ArenaPage() {
         </p>
       </div>
 
+      <fieldset aria-describedby="arena-domain-help" className="mb-6">
+        <legend className="mb-3 text-sm font-medium text-stone-700">Choose domains</legend>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          {domains.map((domain) => {
+            const selected = selectedDomains.includes(domain);
+            return (
+              <button
+                key={domain}
+                type="button"
+                aria-pressed={selected}
+                disabled={voting}
+                onClick={() =>
+                  changeDomains(
+                    currentDomains.current.includes(domain)
+                      ? currentDomains.current.filter((entry) => entry !== domain)
+                      : [...currentDomains.current, domain],
+                  )
+                }
+                className={`flex min-h-16 items-center justify-between gap-2 rounded-lg border px-4 py-4 text-left text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:opacity-50 ${
+                  selected
+                    ? "border-indigo-600 bg-indigo-50 text-indigo-900"
+                    : "border-stone-200 bg-white text-stone-700 hover:border-stone-400 hover:bg-stone-50"
+                }`}
+              >
+                {domain.charAt(0).toUpperCase() + domain.slice(1)}
+                {selected && <Check aria-hidden="true" className="h-4 w-4 shrink-0" />}
+              </button>
+            );
+          })}
+        </div>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4">
+          <p id="arena-domain-help" className="text-xs text-stone-600">
+            Select one or more domains. Each matchup stays within one domain.
+          </p>
+          {selectedDomains.length > 0 && (
+            <button
+              onClick={() => changeDomains([])}
+              disabled={voting}
+              className="min-h-11 rounded-md px-2 text-xs font-medium text-stone-700 underline underline-offset-2 hover:text-stone-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:opacity-50"
+            >
+              All domains
+            </button>
+          )}
+        </div>
+        {filtersLoading && (
+          <p role="status" className="mt-2 text-xs text-stone-600">
+            Loading domains...
+          </p>
+        )}
+        {filtersError && (
+          <div role="alert" className="mt-2 flex flex-wrap items-center gap-2 text-xs text-red-700">
+            <span>Could not load domains: {filtersError}</span>
+            <button
+              onClick={() => void loadFilters()}
+              disabled={filtersLoading}
+              className="min-h-11 rounded-md border border-red-200 px-3 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:opacity-50"
+            >
+              Retry domains
+            </button>
+          </div>
+        )}
+      </fieldset>
+
       {/* Matchup */}
       <section className="mb-10 min-h-[420px]">
         {matchupError && (
@@ -461,8 +575,9 @@ export default function ArenaPage() {
           </div>
         )}
         {loading && !matchup ? (
-          <div className="flex justify-center py-16">
+          <div role="status" className="flex justify-center gap-2 py-16 text-sm text-stone-600">
             <div className="h-6 w-6 animate-spin rounded-full border-2 border-stone-300 border-t-stone-600" />
+            <span>Loading matchup...</span>
           </div>
         ) : matchup ? (
           <>
@@ -620,7 +735,14 @@ export default function ArenaPage() {
             )}
           </>
         ) : !matchupError ? (
-          <p className="text-center text-sm text-stone-600">No matchups available.</p>
+          <div role="status" className="py-12 text-center text-sm text-stone-600">
+            <p>No matchups available.</p>
+            <p className="mt-1">
+              {selectedDomains.length > 0
+                ? "No pairs of live hypotheses are available in these domains. Select another domain or choose All domains."
+                : "Voting needs at least two live hypotheses for the same problem statement."}
+            </p>
+          </div>
         ) : null}
       </section>
 

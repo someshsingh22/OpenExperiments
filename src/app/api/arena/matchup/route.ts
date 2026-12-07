@@ -25,8 +25,13 @@ const POOL_TTL_SECONDS = 60;
 
 export async function GET(request: Request) {
   const db = getDB();
+  const { searchParams } = new URL(request.url);
+  const filters = {
+    domains: [...new Set(searchParams.getAll("domain").filter(Boolean))].sort(),
+  };
+  const poolKey = `arena:pool:v2:${JSON.stringify(filters.domains)}`;
   const [pool, voter] = await Promise.all([
-    cachedQuery("arena:pool", POOL_TTL_SECONDS, () => loadArenaPool(db)),
+    cachedQuery(poolKey, POOL_TTL_SECONDS, () => loadArenaPool(db, filters)),
     arenaVoter(request),
   ]);
 

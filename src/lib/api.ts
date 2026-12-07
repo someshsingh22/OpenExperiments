@@ -10,6 +10,7 @@ import type {
 } from "./types";
 import type { OsfCharacterization } from "./osf";
 import { STAR_BATCH_LIMIT } from "./star-batch";
+import type { ArenaFilters } from "./arena-pairing";
 
 const BASE = "";
 
@@ -268,7 +269,7 @@ export async function getComments(hypothesisId: string): Promise<{ data: Comment
 }
 
 // Arena
-export async function getMatchup(): Promise<{
+export async function getMatchup(params: ArenaFilters = {}): Promise<{
   data: {
     id: string;
     totalVotes: number;
@@ -277,9 +278,15 @@ export async function getMatchup(): Promise<{
     votesTie: number;
     hypothesisA: { id: string; statement: string; domain: string[]; arenaElo: number | null };
     hypothesisB: { id: string; statement: string; domain: string[]; arenaElo: number | null };
-  };
+  } | null;
 }> {
-  return fetchJSON("/api/arena/matchup");
+  const query = new URLSearchParams();
+  for (const domain of params.domains ?? []) query.append("domain", domain);
+  const qs = query.toString();
+  const res = await fetch(`/api/arena/matchup${qs ? `?${qs}` : ""}`);
+  if (res.status === 404) return { data: null };
+  if (!res.ok) throw new Error(`API error: ${res.status}`);
+  return res.json();
 }
 
 export async function getArenaRankings(): Promise<{

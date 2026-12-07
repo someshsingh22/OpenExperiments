@@ -4,6 +4,7 @@ import ArenaPage from "./page";
 
 const api = vi.hoisted(() => ({
   getMatchup: vi.fn(),
+  getProblemStatements: vi.fn(),
   getArenaRankings: vi.fn(),
   getStarsBatch: vi.fn(),
   toggleStar: vi.fn(),
@@ -87,10 +88,11 @@ vi.mock("@/components/domain-tag", () => ({ DomainTag: "span" }));
 vi.mock("next/link", () => ({ default: "a" }));
 
 type Props = {
+  "aria-pressed"?: boolean;
   children?: React.ReactNode;
   onClick?: () => void | Promise<void>;
   onStar?: (id: string) => Promise<void>;
-  hypothesis?: { id: string };
+  hypothesis?: { id: string; statement: string };
   starred?: boolean;
   starCount?: number;
   starPending?: boolean;
@@ -116,6 +118,15 @@ function card(id: string) {
   const node = elements().find((element) => element.props.hypothesis?.id === id);
   if (!node?.props.onStar) throw new Error(`Missing card: ${id}`);
   return node.props as Props & { onStar: (id: string) => Promise<void> };
+}
+function domainCard(label: string) {
+  const node = elements().find((element) => element.type === "button" && text(element) === label);
+  if (!node) throw new Error(`Missing domain card: ${label}`);
+  return node.props;
+}
+function toggleDomain(label: string) {
+  button(label)();
+  render();
 }
 function render() {
   hooks.state.cursor = 0;
@@ -163,6 +174,14 @@ beforeEach(() => {
   hooks.state.slots = [];
   auth.user = { id: "user-1" };
   api.getMatchup.mockResolvedValue({ data: matchup });
+  api.getProblemStatements.mockResolvedValue({
+    data: [
+      { id: "ps-1", question: "Persuasion question", domain: "persuasion" },
+      { id: "ps-2", question: "Memory question", domain: "memorability" },
+      { id: "ps-3", question: "Another persuasion question", domain: "persuasion" },
+      { id: "ps-4", question: "Software question", domain: "software" },
+    ],
+  });
   api.getArenaRankings.mockResolvedValue({
     data: [
       { id: "a", statement: "Initial ranking", domain: [], rating: 1000, winRate: 50, battles: 2 },
@@ -178,6 +197,137 @@ afterEach(() => {
 });
 
 describe("arena request and mutation guards", () => {
+  it("uses one-word domain cards with independent multi-selection and no dropdowns", async () => {
+    render();
+    await flush();
+    expect(api.getMatchup).toHaveBeenLastCalledWith({ domains: [] });
+    expect(elements().some((element) => element.type === "select")).toBe(false);
+    expect(
+      elements().filter((element) => element.type === "button" && text(element) === "Persuasion"),
+    ).toHaveLength(1);
+    expect(domainCard("Persuasion")["aria-pressed"]).toBe(false);
+    expect(domainCard("Software")["aria-pressed"]).toBe(false);
+    toggleDomain("Persuasion");
+    await flush();
+    expect(api.getMatchup).toHaveBeenLastCalledWith({ domains: ["persuasion"] });
+    expect(domainCard("Persuasion")["aria-pressed"]).toBe(true);
+    toggleDomain("Memorability");
+    await flush();
+    expect(api.getMatchup).toHaveBeenLastCalledWith({
+      domains: ["persuasion", "memorability"],
+    });
+    expect(domainCard("Persuasion")["aria-pressed"]).toBe(true);
+    expect(domainCard("Memorability")["aria-pressed"]).toBe(true);
+    await button("Tie")();
+    await flush();
+    await button("Next matchup")();
+    await flush();
+    expect(api.getMatchup).toHaveBeenLastCalledWith({
+      domains: ["persuasion", "memorability"],
+    });
+    toggleDomain("Persuasion");
+    await flush();
+    expect(domainCard("Persuasion")["aria-pressed"]).toBe(false);
+    expect(domainCard("Memorability")["aria-pressed"]).toBe(true);
+    expect(api.getMatchup).toHaveBeenLastCalledWith({ domains: ["memorability"] });
+    toggleDomain("Memorability");
+    await flush();
+    expect(api.getMatchup).toHaveBeenLastCalledWith({ domains: [] });
+  });
+
+  it("preserves the selected domains when retrying a failed matchup", async () => {
+    render();
+    await flush();
+    api.getMatchup.mockRejectedValueOnce(new Error("offline"));
+    toggleDomain("Memorability");
+    await flush();
+    expect(api.getMatchup).toHaveBeenLastCalledWith({ domains: ["memorability"] });
+    expect(text()).not.toContain("A is better");
+    await button("Retry matchup")();
+    await flush();
+    expect(api.getMatchup).toHaveBeenLastCalledWith({ domains: ["memorability"] });
+    expect(text()).toContain("A is better");
+  });
+
+  it("discards old matchups and callbacks across rapid filter changes", async () => {
+    render();
+    await flush();
+    const oldVote = button("A is better");
+    const first = deferred<{ data: typeof matchup }>();
+    const second = deferred<{ data: typeof matchup }>();
+    api.getMatchup.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    toggleDomain("Persuasion");
+    toggleDomain("Memorability");
+    expect(api.getMatchup).toHaveBeenLastCalledWith({ domains: ["persuasion", "memorability"] });
+    expect(elements().some((element) => element.props.hypothesis)).toBe(false);
+    await oldVote();
+    expect(api.castVote).not.toHaveBeenCalled();
+    first.resolve({ data: matchup });
+    await flush();
+    expect(elements().some((element) => element.props.hypothesis)).toBe(false);
+    expect(text()).toContain("Loading matchup");
+    second.resolve({
+      data: {
+        ...matchup,
+        id: "new",
+        hypothesisA: { ...matchup.hypothesisA, statement: "Filtered idea" },
+      },
+    });
+    await flush();
+    expect(card("a").hypothesis?.statement).toBe("Filtered idea");
+  });
+
+  it("clears voted results for an empty selection and can return to all hypotheses", async () => {
+    render();
+    await flush();
+    await button("Tie")();
+    await flush();
+    api.getMatchup.mockResolvedValueOnce({ data: null });
+    toggleDomain("Memorability");
+    await flush();
+    expect(text()).not.toContain("Agent B");
+    expect(text()).not.toContain("Next matchup");
+    expect(text()).toContain("No matchups available.");
+    expect(text()).toContain("No pairs of live hypotheses");
+    expect(text()).not.toContain("Could not load matchup");
+    await button("All domains")();
+    await flush();
+    expect(api.getMatchup).toHaveBeenLastCalledWith({ domains: [] });
+    expect(domainCard("Memorability")["aria-pressed"]).toBe(false);
+    expect(text()).toContain("A is better");
+  });
+
+  it("does not allow a filter change while a vote is being submitted", async () => {
+    render();
+    await flush();
+    const vote = deferred<{ data: { totalVotes: number } }>();
+    api.castVote.mockReturnValueOnce(vote.promise);
+    const pending = button("Tie")();
+    render();
+    expect(domainCard("Persuasion").disabled).toBe(true);
+    expect(domainCard("Memorability").disabled).toBe(true);
+    toggleDomain("Memorability");
+    expect(api.getMatchup).toHaveBeenCalledTimes(1);
+    vote.resolve({ data: { totalVotes: 1 } });
+    await pending;
+    await flush();
+    expect(text()).toContain("Next matchup");
+    expect(domainCard("Memorability")["aria-pressed"]).toBe(false);
+  });
+
+  it("reports catalog failures and retries without blocking unfiltered voting", async () => {
+    api.getProblemStatements.mockRejectedValueOnce(new Error("catalog offline"));
+    render();
+    await flush();
+    expect(text()).toContain("Could not load domains: catalog offline");
+    expect(text()).toContain("A is better");
+    expect(domainCard("Persuasion").disabled).toBe(false);
+    await button("Retry domains")();
+    await flush();
+    expect(text()).not.toContain("catalog offline");
+    expect(domainCard("Software")["aria-pressed"]).toBe(false);
+  });
+
   it("starts matchup/rankings in parallel and does not re-fetch stars for votes or same-user objects", async () => {
     render();
     expect(api.getMatchup).toHaveBeenCalledTimes(1);
