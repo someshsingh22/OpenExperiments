@@ -31,9 +31,45 @@ export const users = sqliteTable("users", {
   profileCompleted: integer("profile_completed").notNull().default(0),
   // What the user wants to do on the platform, e.g. ["propose", "review"]. See RESEARCH_INTENTS.
   researchIntents: text("research_intents", { mode: "json" }).$type<string[]>(),
+  // "event" users come from in-person badge signup: unverified, email NULL, restricted
+  // to voting and submitting (see getSession's allowEvent). Never merged into members.
+  kind: text("kind").notNull().default("member").$type<"member" | "event">(),
   createdAt: integer("created_at").notNull(),
   updatedAt: integer("updated_at").notNull(),
 });
+
+export const eventParticipants = sqliteTable(
+  "event_participants",
+  {
+    userId: text("user_id")
+      .primaryKey()
+      .references(() => users.id),
+    eventSlug: text("event_slug").notNull(),
+    // Self-entered or read from a badge QR; never proof of inbox ownership.
+    email: text("email").notNull(),
+    emailDigest: text("email_digest").notNull(),
+    affiliation: text("affiliation").notNull(),
+    source: text("source").notNull().$type<"badge" | "manual">(),
+    followUpOptIn: integer("follow_up_opt_in").notNull().default(0),
+    consentedAt: integer("consented_at").notNull(),
+    createdAt: integer("created_at").notNull(),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (table) => [uniqueIndex("idx_event_participants_digest").on(table.eventSlug, table.emailDigest)],
+);
+
+export const eventHandoffs = sqliteTable(
+  "event_handoffs",
+  {
+    codeHash: text("code_hash").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id),
+    expiresAt: integer("expires_at").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (table) => [index("idx_event_handoffs_expires_at").on(table.expiresAt)],
+);
 
 export const sessions = sqliteTable(
   "sessions",

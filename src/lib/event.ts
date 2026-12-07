@@ -1,0 +1,87 @@
+export const EVENT_SLUG = "neurips-2026";
+export const EVENT_NAME = "NeurIPS 2026";
+export const KIOSK_SESSION_SECONDS = 30 * 60;
+export const PHONE_SESSION_SECONDS = 7 * 24 * 60 * 60;
+export const HANDOFF_SECONDS = 5 * 60;
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+export function isPlausibleEmail(email: string): boolean {
+  return email.length <= 254 && EMAIL_RE.test(email);
+}
+
+/**
+ * Reads the attendee email from a NeurIPS badge QR payload without visiting it.
+ * Badges encode an https://neurips.cc/... URL with an `email` query parameter.
+ */
+export function parseBadgeQr(payload: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(payload.trim());
+  } catch {
+    return null;
+  }
+  const host = url.hostname.toLowerCase();
+  if (url.protocol !== "https:" || (host !== "neurips.cc" && !host.endsWith(".neurips.cc"))) {
+    return null;
+  }
+  const email = url.searchParams.get("email");
+  if (!email) return null;
+  const normalized = normalizeEmail(email);
+  return isPlausibleEmail(normalized) ? normalized : null;
+}
+
+const PERSONAL_DOMAINS = new Set([
+  "gmail.com",
+  "googlemail.com",
+  "yahoo.com",
+  "hotmail.com",
+  "outlook.com",
+  "live.com",
+  "protonmail.com",
+  "proton.me",
+  "icloud.com",
+  "me.com",
+  "mail.com",
+  "aol.com",
+  "qq.com",
+  "163.com",
+  "126.com",
+  "gmx.com",
+  "gmx.de",
+  "yandex.com",
+  "naver.com",
+]);
+
+// Second-level labels under country codes, e.g. ox.ac.uk, unsw.edu.au, tsinghua.edu.cn.
+const GENERIC_SECOND_LEVEL = new Set(["ac", "edu", "co", "com", "org", "gov", "net", "or", "ne"]);
+
+/** A rough organisation guess from an email domain; null for personal or unknown domains. */
+export function suggestAffiliation(email: string): string | null {
+  const domain = normalizeEmail(email).split("@")[1];
+  if (!domain || PERSONAL_DOMAINS.has(domain)) return null;
+  const parts = domain.split(".").filter(Boolean);
+  if (parts.length < 2) return null;
+  let i = parts.length - 2;
+  if (i > 0 && GENERIC_SECOND_LEVEL.has(parts[i]) && parts[parts.length - 1].length === 2) i -= 1;
+  const name = parts[i];
+  if (!name || GENERIC_SECOND_LEVEL.has(name)) return null;
+  return name.length <= 4 ? name.toUpperCase() : name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+export async function sha256Hex(input: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export function emailDigest(eventSlug: string, email: string): Promise<string> {
+  return sha256Hex(`${eventSlug}:${normalizeEmail(email)}:openexperiments-event`);
+}
+
+export function sessionCookie(sessionId: string, maxAge: number): string {
+  return `session=${sessionId}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+}

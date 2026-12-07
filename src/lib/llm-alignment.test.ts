@@ -207,6 +207,20 @@ describe("temporary LLM campaign validity and isolation", () => {
 });
 
 describe("personal alignment and post-vote disclosure", () => {
+  it("includes the badge participant's own votes without requiring another sign-in", async () => {
+    mocks.getSession.mockImplementation(
+      async (_request: Request, options?: { allowEvent?: boolean }) =>
+        options?.allowEvent ? { id: "u-1", kind: "event" } : null,
+    );
+    await saveHuman();
+
+    const response = await alignment(request("alignment"));
+    expect(await response.json()).toMatchObject({
+      data: { comparedCount: 1, remaining: 1 },
+    });
+    expect((await reveal(request("llm?matchupId=legacy"))).status).toBe(200);
+  });
+
   it("hides family aggregates until distinct eligible comparisons reach the threshold", async () => {
     const campaign = await loadLlmCampaign(d1.db);
     const result = buildAlignment(campaign, [

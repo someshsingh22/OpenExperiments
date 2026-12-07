@@ -10,7 +10,7 @@ import { loadLlmCampaign, orientLlmChoice } from "@/lib/llm-alignment";
 const headers = { "Cache-Control": "private, no-store", Vary: "Cookie" };
 
 export async function GET(request: Request) {
-  const user = await getSession(request);
+  const user = await getSession(request, { allowEvent: true });
   if (!user) {
     return Response.json(
       { error: "Sign in to view personal LLM comparisons" },

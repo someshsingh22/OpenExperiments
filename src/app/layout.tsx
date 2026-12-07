@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
 import { AuthProvider } from "@/components/auth-provider";
+import { EventBanner } from "@/components/event-banner";
 import { AuthModal } from "@/components/auth-modal";
 import { WebAnalytics } from "@/components/web-analytics";
 import { SITE_CONFIG } from "@/lib/constants";
@@ -157,6 +158,7 @@ export default function RootLayout({
         </a>
         <AuthProvider>
           <Navbar />
+          <EventBanner />
           <main id="main" tabIndex={-1} className="min-h-screen focus:outline-none">
             {children}
           </main>

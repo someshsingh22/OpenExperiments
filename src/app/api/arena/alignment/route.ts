@@ -6,7 +6,10 @@ import { buildAlignment, loadHumanComparisons, loadLlmCampaign } from "@/lib/llm
 
 export async function GET(request: Request) {
   const db = getDB();
-  const [user, campaign] = await Promise.all([getSession(request), loadLlmCampaign(db)]);
+  const [user, campaign] = await Promise.all([
+    getSession(request, { allowEvent: true }),
+    loadLlmCampaign(db),
+  ]);
   const history = user ? await loadHumanComparisons(db, user.id) : [];
   return Response.json(
     { data: buildAlignment(campaign, history, !user) },

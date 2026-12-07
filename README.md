@@ -96,6 +96,8 @@ votes**, chosen to keep the conference interaction short while sampling several
 choices; it does not establish a reliable psychological profile. Sign in before
 voting to collect personal progress. Anonymous voting remains available, but
 shared conference IP addresses are not used to infer a personal alignment.
+NeurIPS badge participants also collect progress through their event session;
+they do not need a second Google sign-in.
 
 Collect or resume judgments through the local Copilot proxy, preserving its
 checkpoint directory outside the repository:

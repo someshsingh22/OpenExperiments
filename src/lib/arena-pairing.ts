@@ -172,7 +172,7 @@ export async function arenaVoter(
   request: Request,
 ): Promise<{ userId: string; ipHash: null } | { userId: null; ipHash: string }> {
   const { getSession } = await import("@/lib/auth");
-  const user = await getSession(request);
+  const user = await getSession(request, { allowEvent: true });
   if (user) return { userId: user.id, ipHash: null };
 
   const ip =

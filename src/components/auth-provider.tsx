@@ -8,6 +8,8 @@ export interface AuthUser {
   email: string | null;
   avatarUrl: string | null;
   profileCompleted: boolean;
+  /** "event" = restricted in-person badge participant (vote + submit only). */
+  kind?: "member" | "event";
 }
 
 export function reconcileAuthUser(
@@ -22,7 +24,8 @@ export function reconcileAuthUser(
       previous.name === next.name &&
       previous.email === next.email &&
       previous.avatarUrl === next.avatarUrl &&
-      previous.profileCompleted === next.profileCompleted)
+      previous.profileCompleted === next.profileCompleted &&
+      previous.kind === next.kind)
   ) {
     return previous;
   }
