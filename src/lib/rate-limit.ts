@@ -11,6 +11,8 @@ export interface RateLimitPolicy {
 export const RATE_LIMITS = {
   // Credential guessing and account creation.
   auth: { bucket: "auth", limit: 10, windowSeconds: 10 * 60 },
+  // In-person badge signup; a shared kiosk sits behind one venue IP.
+  eventSignup: { bucket: "event_signup", limit: 60, windowSeconds: 10 * 60 },
   // Submissions, comments, edits, stars.
   write: { bucket: "write", limit: 30, windowSeconds: 60 },
   // Arena votes are cheap but should not be scriptable at scale.

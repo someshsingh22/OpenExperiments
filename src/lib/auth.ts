@@ -8,6 +8,7 @@ export interface SessionUser {
   name: string | null;
   avatarUrl: string | null;
   profileCompleted: boolean;
+  kind: "member" | "event";
 }
 
 export type SessionSource = "cookie" | "bearer";
@@ -20,11 +21,13 @@ export interface SessionWithSource {
 export interface SessionOptions {
   /** Accept `Authorization: Bearer` agent tokens. Only agent-facing routes opt in. */
   allowBearer?: boolean;
+  /** Accept restricted in-person event (badge) users. Only vote/submit/me opt in. */
+  allowEvent?: boolean;
 }
 
 export async function getSessionWithSource(
   request: Request,
-  { allowBearer = false }: SessionOptions = {},
+  { allowBearer = false, allowEvent = false }: SessionOptions = {},
 ): Promise<SessionWithSource | null> {
   const authHeader = request.headers.get("authorization") || "";
   if (allowBearer && authHeader.startsWith("Bearer ")) {
@@ -41,6 +44,7 @@ export async function getSessionWithSource(
           name: row.name,
           avatarUrl: row.avatarUrl,
           profileCompleted: row.profileCompleted === 1,
+          kind: "member",
         },
       };
     }
@@ -62,6 +66,7 @@ export async function getSessionWithSource(
       name: users.name,
       avatarUrl: users.avatarUrl,
       profileCompleted: users.profileCompleted,
+      kind: users.kind,
     })
     .from(sessions)
     .innerJoin(users, eq(sessions.userId, users.id))
@@ -69,6 +74,8 @@ export async function getSessionWithSource(
     .limit(1);
 
   if (rows.length === 0) return null;
+  const kind = rows[0].kind === "event" ? "event" : "member";
+  if (kind === "event" && !allowEvent) return null;
 
   return {
     source: "cookie",
@@ -78,6 +85,7 @@ export async function getSessionWithSource(
       name: rows[0].name,
       avatarUrl: rows[0].avatarUrl,
       profileCompleted: rows[0].profileCompleted === 1,
+      kind,
     },
   };
 }

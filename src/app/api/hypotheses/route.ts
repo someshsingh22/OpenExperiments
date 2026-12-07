@@ -135,7 +135,7 @@ export async function POST(request: Request) {
   const limited = await enforceRateLimit(request, RATE_LIMITS.write);
   if (limited) return limited;
   const { getSession } = await import("@/lib/auth");
-  const user = await getSession(request, { allowBearer: true });
+  const user = await getSession(request, { allowBearer: true, allowEvent: true });
   if (!user) return authRequired();
 
   const db = getDB();
