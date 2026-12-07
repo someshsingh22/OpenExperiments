@@ -10,14 +10,13 @@ import {
   KIOSK_SESSION_SECONDS,
   PHONE_SESSION_SECONDS,
   emailDigest,
-  isPlausibleEmail,
-  normalizeEmail,
+  parseBadgeQr,
   sessionCookie,
 } from "@/lib/event";
 
 const noStore = { "Cache-Control": "no-store" };
 
-/** Starts a restricted event session from a badge or manually entered email + affiliation. */
+/** Starts a restricted event session from a scanned NeurIPS badge QR + affiliation. */
 export async function POST(request: Request) {
   const denied = rejectBearer(request);
   if (denied) return denied;
@@ -32,19 +31,21 @@ export async function POST(request: Request) {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     return Response.json({ error: "Invalid JSON body" }, { status: 400 });
   }
-  const email = typeof body.email === "string" ? normalizeEmail(body.email) : "";
+  // Only a badge QR payload is accepted; there is no manual email route.
+  const email = typeof body.badge === "string" ? parseBadgeQr(body.badge) : null;
   const affiliation = typeof body.affiliation === "string" ? body.affiliation.trim() : "";
-  const source = body.source === "badge" ? "badge" : "manual";
+  const source = "badge";
   const kiosk = body.kiosk === true;
   const followUp = body.followUp === true;
 
   const errors: { field: string; message: string }[] = [];
-  if (!isPlausibleEmail(email)) errors.push({ field: "email", message: "Enter a valid email" });
+  if (!email) errors.push({ field: "badge", message: "Scan a NeurIPS badge QR code" });
   if (!affiliation || affiliation.length > 200) {
     errors.push({ field: "affiliation", message: "Enter your affiliation (up to 200 characters)" });
   }
   if (body.consent !== true) errors.push({ field: "consent", message: "Consent is required" });
-  if (errors.length) return Response.json({ error: "Validation failed", errors }, { status: 400 });
+  if (errors.length || !email)
+    return Response.json({ error: "Validation failed", errors }, { status: 400 });
 
   const db = getDB();
   const now = Math.floor(Date.now() / 1000);

@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { finishEventSession, isKiosk } from "@/lib/event-client";
 
-const KIOSK_IDLE_MS = 2 * 60 * 1000;
+const KIOSK_IDLE_MS = 5 * 60 * 1000;
 
 /** Persistent strip for restricted badge participants: where to go next, and how to finish. */
 export function EventBanner() {

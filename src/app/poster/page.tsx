@@ -21,12 +21,16 @@ const primary =
 const secondary =
   "flex w-full items-center justify-center rounded-xl border border-stone-300 bg-white px-5 py-4 text-lg font-medium text-stone-900 hover:bg-stone-50";
 
+type Badge = { raw: string; email: string };
+
 function BadgeScanner({
-  onEmail,
-  onManual,
+  kiosk,
+  onBadge,
+  onBack,
 }: {
-  onEmail: (email: string) => void;
-  onManual: () => void;
+  kiosk: boolean;
+  onBadge: (badge: Badge) => void;
+  onBack: () => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [error, setError] = useState<string | null>(null);
@@ -45,10 +49,9 @@ function BadgeScanner({
     const handle = (raw: string | null) => {
       if (!raw || stopped) return false;
       const email = parseBadgeQr(raw);
-      // The payload is dropped here; only the parsed email leaves this component.
       if (email) {
         stopped = true;
-        onEmail(email);
+        onBadge({ raw, email });
         return true;
       }
       setUnreadable(true);
@@ -85,8 +88,8 @@ function BadgeScanner({
         video.play().catch(() => {});
         raf = requestAnimationFrame(tick);
       })
-      .catch(() => setError("Camera unavailable. Enter your email instead."));
-    if (!navigator.mediaDevices) setError("Camera unavailable. Enter your email instead.");
+      .catch(() => setError("Camera unavailable."));
+    if (!navigator.mediaDevices) setError("Camera unavailable.");
 
     return () => {
       stopped = true;
@@ -94,7 +97,7 @@ function BadgeScanner({
       stream?.getTracks().forEach((t) => t.stop());
       canvas.width = canvas.height = 0;
     };
-  }, [onEmail]);
+  }, [onBadge]);
 
   return (
     <div className="space-y-4">
@@ -116,42 +119,40 @@ function BadgeScanner({
       )}
       {unreadable && (
         <p role="status" className="text-amber-900">
-          That code is not a NeurIPS badge with an email. Try again or enter it by hand.
+          That code is not a NeurIPS badge with an email. Try again.
         </p>
       )}
-      <button type="button" className={secondary} onClick={onManual}>
-        Enter email instead
+      {!kiosk && (
+        <Link href="/arena" className={secondary}>
+          No badge? Vote without signing up
+        </Link>
+      )}
+      <button
+        type="button"
+        className="block w-full text-center text-stone-700 underline"
+        onClick={onBack}
+      >
+        Back
       </button>
     </div>
   );
 }
 
 function ConfirmForm({
-  initialEmail,
-  source,
+  badge,
   kiosk,
   onDone,
   onBack,
 }: {
-  initialEmail: string;
-  source: "badge" | "manual";
+  badge: Badge;
   kiosk: boolean;
   onDone: () => void;
   onBack: () => void;
 }) {
-  const [email, setEmail] = useState(initialEmail);
-  const [affiliation, setAffiliation] = useState(() =>
-    initialEmail ? (suggestAffiliation(initialEmail) ?? "") : "",
-  );
-  const [affiliationTouched, setAffiliationTouched] = useState(false);
+  const [affiliation, setAffiliation] = useState(() => suggestAffiliation(badge.email) ?? "");
   const [followUp, setFollowUp] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const onEmailChange = (value: string) => {
-    setEmail(value);
-    if (!affiliationTouched) setAffiliation(suggestAffiliation(value) ?? "");
-  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -161,7 +162,7 @@ function ConfirmForm({
       const res = await fetch("/api/event/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, affiliation, source, kiosk, followUp, consent: true }),
+        body: JSON.stringify({ badge: badge.raw, affiliation, kiosk, followUp, consent: true }),
       });
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as {
@@ -179,18 +180,10 @@ function ConfirmForm({
 
   return (
     <form onSubmit={submit} className="space-y-5">
-      <label className="block">
-        <span className="mb-1 block font-medium">Email</span>
-        <input
-          type="email"
-          required
-          autoComplete="off"
-          inputMode="email"
-          value={email}
-          onChange={(e) => onEmailChange(e.target.value)}
-          className="w-full rounded-lg border border-stone-300 px-4 py-3 text-lg"
-        />
-      </label>
+      <div>
+        <span className="mb-1 block font-medium">Email from your badge</span>
+        <p className="w-full rounded-lg bg-stone-100 px-4 py-3 text-lg break-all">{badge.email}</p>
+      </div>
       <label className="block">
         <span className="mb-1 block font-medium">Affiliation</span>
         <input
@@ -200,19 +193,13 @@ function ConfirmForm({
           autoComplete="off"
           placeholder="University, company or lab"
           value={affiliation}
-          onChange={(e) => {
-            setAffiliationTouched(true);
-            setAffiliation(e.target.value);
-          }}
+          onChange={(e) => setAffiliation(e.target.value)}
           className="w-full rounded-lg border border-stone-300 px-4 py-3 text-lg"
         />
         <button
           type="button"
           className="mt-2 text-sm text-stone-700 underline underline-offset-4"
-          onClick={() => {
-            setAffiliationTouched(true);
-            setAffiliation("Independent / unaffiliated");
-          }}
+          onClick={() => setAffiliation("Independent / unaffiliated")}
         >
           Independent / unaffiliated
         </button>
@@ -277,10 +264,7 @@ function PosterInner() {
   const { user, loading, refresh } = useAuth();
   const [kiosk, setKioskState] = useState(false);
   const [step, setStep] = useState<Step>("welcome");
-  const [scanned, setScanned] = useState<{ email: string; source: "badge" | "manual" }>({
-    email: "",
-    source: "manual",
-  });
+  const [badge, setBadge] = useState<Badge | null>(null);
   const [handoff, setHandoff] = useState<{ url: string; expiresIn: number } | null>(null);
   const [posterUrlSvg, setPosterUrlSvg] = useState("");
 
@@ -296,8 +280,8 @@ function PosterInner() {
       .catch(() => {});
   }, [kiosk]);
 
-  const onEmail = useCallback((email: string) => {
-    setScanned({ email, source: "badge" });
+  const onBadge = useCallback((scanned: Badge) => {
+    setBadge(scanned);
     setStep("confirm");
   }, []);
 
@@ -339,25 +323,20 @@ function PosterInner() {
   }
 
   if (step === "scan") {
-    return (
-      <BadgeScanner
-        onEmail={onEmail}
-        onManual={() => {
-          setScanned({ email: "", source: "manual" });
-          setStep("confirm");
-        }}
-      />
-    );
+    return <BadgeScanner kiosk={kiosk} onBadge={onBadge} onBack={() => setStep("welcome")} />;
   }
 
-  if (step === "confirm") {
+  if (step === "confirm" && badge) {
     return (
       <ConfirmForm
-        initialEmail={scanned.email}
-        source={scanned.source}
+        badge={badge}
         kiosk={kiosk}
-        onBack={() => setStep("welcome")}
+        onBack={() => {
+          setBadge(null);
+          setStep("welcome");
+        }}
         onDone={async () => {
+          setBadge(null);
           await refresh();
           setStep("welcome");
         }}
