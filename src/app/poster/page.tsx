@@ -88,7 +88,13 @@ function BadgeScanner({
         video.play().catch(() => {});
         raf = requestAnimationFrame(tick);
       })
-      .catch(() => setError("Camera unavailable."));
+      .catch((err: unknown) =>
+        setError(
+          err instanceof DOMException && err.name === "NotAllowedError"
+            ? "Camera permission was blocked. Allow camera access for this site in your browser settings, then reload."
+            : "Camera unavailable.",
+        ),
+      );
     if (!navigator.mediaDevices) setError("Camera unavailable.");
 
     return () => {
