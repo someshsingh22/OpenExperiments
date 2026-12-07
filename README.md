@@ -9,7 +9,7 @@ A platform for hypothesis generation, crowdsourced ranking, and empirical testin
 - **Experiment Tracking** — Link hypotheses to experiments with statistical results
 - **Problem Statements** — Organize hypotheses around key research questions
 - **Datasets** — Browse datasets available for experimentation
-- **Google OAuth** — Authentication with session management
+- **Google OAuth** — Google-only sign-in and signup with verified email and session management
 - **Researcher Profiles** — Track contributions per user
 
 ## Tech Stack
@@ -53,6 +53,18 @@ A platform for hypothesis generation, crowdsourced ranking, and empirical testin
 ├── wrangler.toml                 # Cloudflare config
 └── next.config.ts                # Next.js config
 ```
+
+## Authentication
+
+Google is the only sign-in and signup method. The callback requires Google's
+`email_verified` claim; `/api/auth/login` and `/api/auth/register` reject password
+authentication with a 403 response.
+
+No schema migration is required. Existing accounts, password hashes, sessions and
+contributions are retained. Password-only accounts cannot sign in again until a
+separate recovery/linking process is provided. A Google login whose email belongs
+to another account returns an explicit 409 instead of automatically linking it or
+overwriting the account.
 
 ## Traffic analytics
 

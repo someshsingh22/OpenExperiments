@@ -8,21 +8,13 @@ const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export function AuthModal() {
-  const { showAuthModal, setShowAuthModal, refresh } = useAuth();
-  const [tab, setTab] = useState<"login" | "register">("login");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [name, setName] = useState("");
-  const [error, setError] = useState("");
-  const [submitting, setSubmitting] = useState(false);
+  const { showAuthModal, setShowAuthModal } = useAuth();
   const [googleLoading, setGoogleLoading] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
-  const firstFieldRef = useRef<HTMLInputElement>(null);
+  const googleButtonRef = useRef<HTMLButtonElement>(null);
   const idPrefix = useId();
   const titleId = `${idPrefix}-title`;
   const descriptionId = `${idPrefix}-description`;
-  const errorId = `${idPrefix}-error`;
-  const passwordHintId = `${idPrefix}-password-hint`;
 
   useEffect(() => {
     if (!showAuthModal) return;
@@ -30,7 +22,7 @@ export function AuthModal() {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    firstFieldRef.current?.focus();
+    googleButtonRef.current?.focus();
 
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
@@ -66,11 +58,7 @@ export function AuthModal() {
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
       document.body.style.overflow = previousOverflow;
-      setEmail("");
-      setPassword("");
-      setName("");
-      setError("");
-      setSubmitting(false);
+      setGoogleLoading(false);
       if (opener?.isConnected) opener.focus();
     };
   }, [showAuthModal, setShowAuthModal]);
@@ -79,58 +67,10 @@ export function AuthModal() {
 
   const close = () => setShowAuthModal(false);
 
-  const switchTab = (next: "login" | "register") => {
-    setTab(next);
-    setError("");
-  };
-
-  const handleEmailAuth = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError("");
-    setSubmitting(true);
-
-    const endpoint = tab === "register" ? "/api/auth/register" : "/api/auth/login";
-    const body = tab === "register" ? { email, password, name } : { email, password };
-
-    try {
-      const res = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const data = (await res.json()) as { error?: string };
-
-      if (!res.ok) {
-        setError(data.error || "Something went wrong");
-        return;
-      }
-
-      // Redirect to complete-profile for new users
-      if (tab === "register") {
-        window.location.href = "/complete-profile";
-        return;
-      }
-      await refresh();
-      close();
-    } catch {
-      setError("Network error. Please try again.");
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   const handleGoogle = () => {
     setGoogleLoading(true);
     window.location.href = "/api/auth/google";
   };
-
-  const inputClass = `w-full rounded-md border px-3 py-2.5 text-sm text-stone-800 placeholder-stone-500 focus:outline-none focus:ring-1 ${
-    error
-      ? "border-red-700 focus:border-red-700 focus:ring-red-700"
-      : "border-stone-200 focus:border-stone-600 focus:ring-stone-600"
-  }`;
-  const labelClass = "mb-1 block text-sm font-medium text-stone-700";
-  const fieldDescribedBy = error ? errorId : undefined;
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center">
@@ -157,14 +97,15 @@ export function AuthModal() {
           Welcome to OpenExperiments
         </h2>
         <p id={descriptionId} className="mb-5 text-sm text-stone-600">
-          Sign in to submit hypotheses, comment, and vote.
+          Sign in or create an account with Google to submit hypotheses and comment.
         </p>
 
-        {/* Google */}
         <button
+          ref={googleButtonRef}
           type="button"
           onClick={handleGoogle}
           disabled={googleLoading}
+          aria-busy={googleLoading}
           className="flex min-h-11 w-full items-center justify-center gap-2.5 rounded-md border border-stone-200 bg-white px-4 py-2.5 text-sm font-medium text-stone-700 transition-colors hover:bg-stone-50 disabled:opacity-60"
         >
           {googleLoading ? (
@@ -199,132 +140,6 @@ export function AuthModal() {
             </>
           )}
         </button>
-
-        <div className="my-5 flex items-center gap-3">
-          <div className="h-px flex-1 bg-stone-200" />
-          <span className="text-xs text-stone-600">or use email</span>
-          <div className="h-px flex-1 bg-stone-200" />
-        </div>
-
-        {/* Tabs */}
-        <div
-          role="group"
-          aria-label="Choose sign in or create account"
-          className="mb-4 flex rounded-md border border-stone-200 p-0.5"
-        >
-          <button
-            type="button"
-            aria-pressed={tab === "login"}
-            onClick={() => switchTab("login")}
-            className={`min-h-10 flex-1 rounded-md py-1.5 text-sm font-medium transition-colors ${
-              tab === "login" ? "bg-stone-900 text-white" : "text-stone-600 hover:text-stone-700"
-            }`}
-          >
-            Sign In
-          </button>
-          <button
-            type="button"
-            aria-pressed={tab === "register"}
-            onClick={() => switchTab("register")}
-            className={`min-h-10 flex-1 rounded-md py-1.5 text-sm font-medium transition-colors ${
-              tab === "register" ? "bg-stone-900 text-white" : "text-stone-600 hover:text-stone-700"
-            }`}
-          >
-            Create Account
-          </button>
-        </div>
-
-        {/* Form */}
-        <form onSubmit={handleEmailAuth} className="space-y-3">
-          {tab === "register" && (
-            <div>
-              <label htmlFor={`${idPrefix}-name`} className={labelClass}>
-                Full name
-              </label>
-              <input
-                ref={firstFieldRef}
-                id={`${idPrefix}-name`}
-                name="name"
-                type="text"
-                autoComplete="name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className={inputClass}
-                aria-invalid={error ? true : undefined}
-                aria-describedby={fieldDescribedBy}
-                required
-              />
-            </div>
-          )}
-          <div>
-            <label htmlFor={`${idPrefix}-email`} className={labelClass}>
-              Email address
-            </label>
-            <input
-              ref={tab === "login" ? firstFieldRef : undefined}
-              id={`${idPrefix}-email`}
-              name="email"
-              type="email"
-              inputMode="email"
-              autoComplete={tab === "register" ? "email" : "username"}
-              autoCapitalize="none"
-              spellCheck={false}
-              placeholder="you@university.edu"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className={inputClass}
-              aria-invalid={error ? true : undefined}
-              aria-describedby={fieldDescribedBy}
-              required
-            />
-          </div>
-          <div>
-            <label htmlFor={`${idPrefix}-password`} className={labelClass}>
-              {tab === "register" ? "Create password" : "Password"}
-            </label>
-            <input
-              id={`${idPrefix}-password`}
-              name="password"
-              type="password"
-              autoComplete={tab === "register" ? "new-password" : "current-password"}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className={inputClass}
-              aria-invalid={error ? true : undefined}
-              aria-describedby={
-                [tab === "register" ? passwordHintId : "", error ? errorId : ""]
-                  .filter(Boolean)
-                  .join(" ") || undefined
-              }
-              required
-              minLength={tab === "register" ? 6 : undefined}
-            />
-            {tab === "register" && (
-              <p id={passwordHintId} className="mt-1 text-xs text-stone-600">
-                At least 6 characters.
-              </p>
-            )}
-          </div>
-
-          <div aria-live="assertive" aria-atomic="true">
-            {error && (
-              <p
-                id={errorId}
-                className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
-              >
-                {error}
-              </p>
-            )}
-          </div>
-
-          <button
-            type="submit"
-            disabled={submitting}
-            className="min-h-11 w-full rounded-md border border-stone-900 bg-stone-900 py-2.5 text-sm font-medium text-white transition-colors hover:bg-stone-800 disabled:opacity-50"
-          >
-            {submitting ? "Please wait..." : tab === "register" ? "Create Account" : "Sign In"}
-          </button>
-        </form>
       </div>
     </div>
   );

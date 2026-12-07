@@ -16,6 +16,7 @@ function getCookie(request: Request, name: string): string | null {
 interface GoogleUserInfo {
   sub: string;
   email: string;
+  email_verified: boolean;
   name: string;
   picture: string;
 }
@@ -53,6 +54,18 @@ export async function GET(request: Request) {
     return new Response("Failed to fetch user info", { status: 500 });
   }
   const googleUser: GoogleUserInfo = await googleUserRes.json();
+  if (
+    googleUser.email_verified !== true ||
+    typeof googleUser.email !== "string" ||
+    !googleUser.email ||
+    typeof googleUser.sub !== "string" ||
+    !googleUser.sub
+  ) {
+    return new Response("Sign-in requires a Google account with a verified email address.", {
+      status: 403,
+      headers: { "Cache-Control": "no-store" },
+    });
+  }
 
   const db = getDB();
   const now = Math.floor(Date.now() / 1000);
@@ -63,6 +76,18 @@ export async function GET(request: Request) {
     .from(users)
     .where(eq(users.googleId, googleUser.sub))
     .limit(1);
+
+  const [emailOwner] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.email, googleUser.email))
+    .limit(1);
+  if (emailOwner && emailOwner.id !== existing?.id) {
+    return new Response(
+      "This email belongs to another account. Account linking is not enabled; contact the site administrator to recover access.",
+      { status: 409, headers: { "Cache-Control": "no-store" } },
+    );
+  }
 
   let userId: string;
   let isNewUser = false;
