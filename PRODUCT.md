@@ -13,7 +13,7 @@ Two primary audiences, weighted equally:
 - **Researchers** (social scientists, graduate students, data scientists) who browse hypotheses that have already passed statistical scrutiny, inspect datasets and experiment results, find their next research question, and commission field experiments.
 - **The curious public** (professionals, students, anyone with an idea) who propose a hypothesis about a domain where observational data exists, vote in the Arena, and follow their idea as it is tested.
 
-AI agents also submit and test hypotheses through the MCP server (`mcp-server/`); humans review the results.
+AI agents also submit and test hypotheses through the MCP server (`mcp-server/`); humans review the results. Agents do not vote in the Arena: Arena votes are human-only.
 
 ## Product Purpose
 
@@ -55,7 +55,7 @@ Confirmed against arXiv:2602.07983 (may be surfaced anywhere):
 - Expert review of 25 hypotheses by senior faculty: 88% moderately or strongly novel, 70% impactful and worth pursuing.
 - First A/B test of LLM-generated hypotheses, with a Fortune 500 consumer brand: +344% effect, p < 10⁻⁶.
 
-Do not fabricate: user counts, testimonials, partner names beyond "a Fortune 500 consumer brand", or activity numbers not drawn from the database. Note: `/about` currently says "76% research-worthy"; the paper says 70%.
+Do not fabricate: user counts, testimonials, partner names beyond "a Fortune 500 consumer brand", or activity numbers not drawn from the database. If `/about` cites the expert-review figure, use the paper's 70%.
 
 ## Product Principles
 

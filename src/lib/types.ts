@@ -42,6 +42,16 @@ export interface HypothesisConstructs {
 }
 export type Domain = string;
 
+// Stored rows carry `email`; publicAuthors() swaps it for `userId` when the
+// email belongs to an account, so account emails never reach clients.
+export interface CitationAuthor {
+  name: string;
+  family?: string;
+  given?: string;
+  email?: string;
+  userId?: string;
+}
+
 export interface Hypothesis {
   id: string;
   statement: string;
@@ -66,6 +76,20 @@ export interface Hypothesis {
   citationDois: string[];
   relatedHypothesisIds: string[];
   constructs?: HypothesisConstructs;
+  authors?: CitationAuthor[];
+  agentModel?: string;
+  // Present on the personalized feed: why this item was ranked for the viewer.
+  reasons?: FeedReason[];
+}
+
+export interface FeedReason {
+  slug: string;
+  via: "interest" | "activity";
+}
+
+export interface UserInterests {
+  topics: { slug: string; label: string; source: string; weight: number }[];
+  intents: string[];
 }
 
 /** A published Zenodo version of a hypothesis snapshot. */
@@ -90,16 +114,6 @@ export interface HypothesisDoiStatus {
   canRegister: boolean;
 }
 
-export interface ArenaMatchup {
-  id: string;
-  hypothesisA: string;
-  hypothesisB: string;
-  totalVotes: number;
-  votesA: number;
-  votesB: number;
-  votesTie: number;
-}
-
 export interface Experiment {
   id: string;
   hypothesisId: string;
@@ -115,6 +129,8 @@ export interface Experiment {
   startedAt: string;
   completedAt?: string;
   osfLink?: string;
+  registrationDoi?: string;
+  authors?: CitationAuthor[];
   version: number;
   totalVersions?: number;
 }

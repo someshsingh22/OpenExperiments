@@ -47,7 +47,7 @@ function ArenaCard({
 
   return (
     <div className="flex flex-col rounded-lg border border-stone-200 bg-white transition-all duration-300 hover:border-stone-300 hover:shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
-      <Link href={`/hypothesis/${hypothesis.id}`} className="block p-5">
+      <Link href={`/hypothesis/${hypothesis.id}?from=arena`} className="block p-5">
         <span className="mb-2 block text-xs font-medium tracking-wider text-stone-600 uppercase">
           {label}
         </span>
@@ -487,10 +487,10 @@ export default function ArenaPage() {
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
       <div className="mb-8">
-        <h1 className="type-heading text-stone-800">Which idea interests you more?</h1>
+        <h1 className="type-heading text-stone-800">Which idea would you rather see tested?</h1>
         <p className="mt-1 max-w-prose text-sm text-stone-600">
-          Read both hypotheses and their rationale, then vote. Source and scores are hidden to
-          prevent bias.
+          Assume neither has been tested yet. Read both hypotheses and their rationale, then vote.
+          Source and scores are hidden to prevent bias.
         </p>
       </div>
 
@@ -631,22 +631,22 @@ export default function ArenaPage() {
                   {[
                     {
                       key: "a" as const,
-                      label: "A is better",
+                      label: "Test A",
                       style: "border-stone-800 text-stone-800 hover:bg-stone-800 hover:text-white",
                     },
                     {
                       key: "tie" as const,
-                      label: "Tie",
+                      label: "Both equally",
                       style: "border-stone-300 text-stone-600 hover:bg-stone-100",
                     },
                     {
                       key: "b" as const,
-                      label: "B is better",
+                      label: "Test B",
                       style: "border-stone-800 text-stone-800 hover:bg-stone-800 hover:text-white",
                     },
                     {
                       key: "both_weak" as const,
-                      label: "Both weak",
+                      label: "Neither",
                       style: "border-stone-300 text-stone-600 hover:bg-stone-100",
                     },
                   ].map((btn) => (
@@ -769,7 +769,18 @@ export default function ArenaPage() {
             </button>
           </div>
         )}
-        <div className="overflow-x-auto rounded-lg border border-stone-200 bg-white">
+        {leaderboard.length === 0 && !rankingsRefreshing && !rankingsError && (
+          <p className="rounded-lg border border-stone-200 bg-white px-3 py-4 text-sm text-stone-600">
+            No hypotheses have completed evaluation yet. Rankings appear here once they do.
+          </p>
+        )}
+        <div
+          className={
+            leaderboard.length === 0
+              ? "hidden"
+              : "overflow-x-auto rounded-lg border border-stone-200 bg-white"
+          }
+        >
           <table className="w-full">
             <thead>
               <tr className="border-b border-stone-100">
@@ -804,7 +815,7 @@ export default function ArenaPage() {
                   </td>
                   <td className="max-w-md px-3 py-2.5 align-top text-[13px] text-stone-700">
                     <Link
-                      href={`/hypothesis/${h.id}`}
+                      href={`/hypothesis/${h.id}?from=arena`}
                       className="block transition-colors hover:text-stone-900 hover:underline"
                     >
                       {h.statement}

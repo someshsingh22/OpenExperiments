@@ -1,23 +1,37 @@
 import { SITE_CONFIG } from "@/lib/constants";
-import type { Source } from "@/lib/types";
+import type { CitationAuthor, Source } from "@/lib/types";
 
 export interface HypothesisCitationInput {
   id: string;
   statement: string;
   source: Source;
   agentName?: string | null;
+  /** Model behind agentName, disclosed alongside it. */
+  agentModel?: string | null;
   isAnonymous?: boolean;
-  /** Source and author stay hidden until evaluation completes (blind arena). */
-  phase: "live" | "completed";
+  /** Live hypothesis opened from the Arena: authors and agent are masked. */
+  blind?: boolean;
   /** YYYY-MM-DD (or any ISO string starting with it). */
   submittedAt: string;
   /** Display name of the submitting account; omit when unknown or anonymous. */
   submitterName?: string | null;
+  /** Explicit human authors. When present they are credited instead of the submitter. */
+  authors?: Pick<CitationAuthor, "name" | "family" | "given">[] | null;
 }
 
-/** Who a frozen DOI snapshot credits. Mirrors the Zenodo creator that was registered. */
+/** A credited person in a frozen DOI snapshot. Never carries an email. */
+export interface SnapshotPerson {
+  name: string;
+  family: string | null;
+  given: string | null;
+  orcid: string | null;
+  affiliation: string | null;
+}
+
+/** Who a frozen DOI snapshot credits. Mirrors the Zenodo creators that were registered. */
 export type SnapshotCredit =
   | { kind: "person"; name: string; orcid: string | null; affiliation: string | null }
+  | { kind: "authors"; authors: SnapshotPerson[] }
   | { kind: "contributor" }
   | { kind: "anonymous" };
 
@@ -28,9 +42,10 @@ export interface DoiCitation {
   /** YYYY-MM-DD */
   publishedAt: string;
   credit: SnapshotCredit;
-  /** Present only when the snapshot was taken after the source was revealed. */
+  /** Present when the snapshot credits explicit authors or was taken after the reveal. */
   source: Source | null;
   agentName: string | null;
+  agentModel?: string | null;
 }
 
 export const CONTRIBUTOR_PLACEHOLDER = `${SITE_CONFIG.name} Contributor`;
@@ -69,25 +84,58 @@ export function toFamilyGiven(name: string): string {
   return split === -1 ? clean : `${clean.slice(split + 1)}, ${clean.slice(0, split)}`;
 }
 
-/** Creator name as registered with Zenodo/DataCite. */
+function personName(p: Pick<SnapshotPerson, "name" | "family" | "given">): string {
+  if (!p.family) return p.name.trim();
+  return p.given ? `${p.family}, ${p.given}` : p.family;
+}
+
+/** Creator names as registered with Zenodo/DataCite, in order. */
+export function creditNames(credit: SnapshotCredit): string[] {
+  if (credit.kind === "authors") return credit.authors.map(personName);
+  if (credit.kind === "person") return [toFamilyGiven(credit.name)];
+  return [credit.kind === "anonymous" ? "Anonymous" : CONTRIBUTOR_PLACEHOLDER];
+}
+
+/** All creators as one display string. */
 export function creditName(credit: SnapshotCredit): string {
-  if (credit.kind === "person") return toFamilyGiven(credit.name);
-  return credit.kind === "anonymous" ? "Anonymous" : CONTRIBUTOR_PLACEHOLDER;
+  return creditNames(credit).join("; ");
+}
+
+/** Plain-text authors for HTML meta tags and JSON-LD; empty when no person can be credited. */
+export function citationAuthorNames(
+  h: Pick<HypothesisCitationInput, "isAnonymous" | "submitterName" | "blind" | "authors">,
+): string[] {
+  if (h.blind) return [];
+  const explicit = (h.authors ?? []).map((a) => a.name.trim()).filter(Boolean);
+  if (explicit.length) return explicit;
+  const name = citationAuthorName(h);
+  return name ? [name] : [];
 }
 
 /** Plain-text author for HTML meta tags and JSON-LD; null when no person can be credited. */
 export function citationAuthorName(
-  h: Pick<HypothesisCitationInput, "isAnonymous" | "submitterName" | "phase">,
+  h: Pick<HypothesisCitationInput, "isAnonymous" | "submitterName" | "blind">,
 ): string | null {
-  if (h.isAnonymous || h.phase !== "completed") return null;
+  if (h.isAnonymous || h.blind) return null;
   const name = h.submitterName?.trim();
   return name ? name : null;
 }
 
 // BibTeX splits names on " and " and treats commas as "Last, First"; brace
 // such names (and non-person names) so they are kept verbatim.
+function bibtexPerson(a: { name: string; family?: string | null; given?: string | null }): string {
+  if (a.family) {
+    const name = a.given ? `${a.family}, ${a.given}` : a.family;
+    return /\band\b/i.test(name) ? `{${escapeBibtex(name)}}` : escapeBibtex(name);
+  }
+  // Without a structured name, keep it verbatim rather than guess the family name.
+  return `{${escapeBibtex(a.name)}}`;
+}
+
 function bibtexAuthor(h: HypothesisCitationInput): string {
-  if (h.phase !== "completed") return `{${CONTRIBUTOR_PLACEHOLDER}}`;
+  if (h.blind) return `{${CONTRIBUTOR_PLACEHOLDER}}`;
+  const explicit = (h.authors ?? []).filter((a) => a.name.trim());
+  if (explicit.length) return explicit.map(bibtexPerson).join(" and ");
   if (h.isAnonymous) return "{Anonymous}";
   const name = citationAuthorName(h);
   if (!name) return `{${CONTRIBUTOR_PLACEHOLDER}}`;
@@ -96,6 +144,7 @@ function bibtexAuthor(h: HypothesisCitationInput): string {
 }
 
 function bibtexCreditAuthor(credit: SnapshotCredit): string {
+  if (credit.kind === "authors") return credit.authors.map(bibtexPerson).join(" and ");
   if (credit.kind !== "person") return `{${creditName(credit)}}`;
   // Already "Family, Given", which BibTeX parses natively.
   const name = creditName(credit);
@@ -106,15 +155,21 @@ function bibtexCreditAuthor(credit: SnapshotCredit): string {
 export function agentDisclosure(
   source: string | null,
   agentName: string | null | undefined,
+  agentModel?: string | null,
 ): string | null {
-  const name = agentName?.trim() || "(unnamed)";
+  const model = agentModel?.trim();
+  const name = `${agentName?.trim() || "(unnamed)"}${model ? ` (${model})` : ""}`;
   if (source === "ai_agent") return `Hypothesis generated by AI agent ${name}`;
   if (source === "human_agent") return `Hypothesis developed with AI agent ${name}`;
   return null;
 }
 
-function aiNote(source: string | null, agentName: string | null | undefined): string | null {
-  const note = agentDisclosure(source, agentName);
+function aiNote(
+  source: string | null,
+  agentName: string | null | undefined,
+  agentModel?: string | null,
+): string | null {
+  const note = agentDisclosure(source, agentName, agentModel);
   return note ? escapeBibtex(note) : null;
 }
 
@@ -153,7 +208,7 @@ export function generateHypothesisBibtex(
 
   const doi = options.doi;
   if (doi) {
-    const note = aiNote(doi.source, doi.agentName);
+    const note = aiNote(doi.source, doi.agentName, doi.agentModel);
     return renderEntry(`${key}_v${doi.version}`, [
       title,
       ["author", `{${bibtexCreditAuthor(doi.credit)}}`],
@@ -168,7 +223,7 @@ export function generateHypothesisBibtex(
   }
 
   const url = hypothesisUrl(h.id);
-  const note = h.phase === "completed" ? aiNote(h.source, h.agentName) : null;
+  const note = h.blind ? null : aiNote(h.source, h.agentName, h.agentModel);
   return renderEntry(key, [
     title,
     ["author", `{${bibtexAuthor(h)}}`],

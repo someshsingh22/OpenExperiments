@@ -14,6 +14,18 @@ const lines = [
   "-- Upserts the real catalog; preserves hypotheses, results, and user-submitted catalog entries.",
 ];
 
+// Curated interest vocabulary; slugs must match problem-statement domains.
+const domains = new Set(catalog.problemStatements.map((ps) => ps.domain));
+const topicSlugs = new Set(catalog.topics.map((topic) => topic.slug));
+for (const domain of domains) {
+  if (!topicSlugs.has(domain)) throw new Error(`Domain "${domain}" has no entry in topics`);
+}
+catalog.topics.forEach((topic, index) => {
+  lines.push(
+    `INSERT INTO topics (slug, label, kind, description, aliases, status, sort_order, created_at, updated_at) VALUES (${quote(topic.slug)}, ${quote(topic.label)}, ${quote(topic.kind ?? "domain")}, ${quote(topic.description)}, ${json(topic.aliases ?? [])}, 'active', ${index}, ${now}, ${now}) ON CONFLICT(slug) DO UPDATE SET label=excluded.label, kind=excluded.kind, description=excluded.description, aliases=excluded.aliases, status=excluded.status, sort_order=excluded.sort_order, updated_at=excluded.updated_at;`,
+  );
+});
+
 for (const ps of catalog.problemStatements) {
   lines.push(
     `INSERT INTO problem_statements (id, question, description, domain, hypothesis_count, created_at, updated_at) VALUES (${quote(ps.id)}, ${quote(ps.question)}, ${quote(ps.description)}, ${quote(ps.domain)}, 0, ${now}, ${now}) ON CONFLICT(id) DO UPDATE SET question=excluded.question, description=excluded.description, domain=excluded.domain, updated_at=excluded.updated_at;`,

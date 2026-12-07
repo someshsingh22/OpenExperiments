@@ -9,7 +9,7 @@ import {
   getHypothesisSubmitterName,
   getLatestHypothesisDoi,
 } from "@/lib/hypothesis-detail-row";
-import { citationAuthorName } from "@/lib/citation";
+import { citationAuthorNames } from "@/lib/citation";
 import { agentLabel } from "@/lib/format";
 
 interface Props {
@@ -26,12 +26,18 @@ const getHypothesisData = cache(async (id: string) => {
       getHypothesisSubmitterName(row.submittedBy, isAnonymous),
       getLatestHypothesisDoi(id).catch(() => null),
     ]);
-    const authorName = citationAuthorName({
-      phase: row.phase === "completed" ? "completed" : "live",
+    const authorNames = citationAuthorNames({
       isAnonymous,
       submitterName,
+      authors: row.authors,
     });
-    return { ...row, authorName, doi: latestDoi?.citation.doi ?? null };
+    return {
+      ...row,
+      authorName: authorNames[0] ?? null,
+      authorNames,
+      hasExplicitAuthors: row.authors.length > 0,
+      doi: latestDoi?.citation.doi ?? null,
+    };
   } catch {
     return null;
   }
@@ -95,7 +101,7 @@ export async function generateMetadata({
     alternates: { canonical: url },
     other: {
       citation_title: h.statement,
-      ...(h.authorName ? { citation_author: h.authorName } : {}),
+      ...(h.authorNames.length ? { citation_author: h.authorNames } : {}),
       ...(h.doi ? { citation_doi: h.doi } : {}),
       citation_publication_date: new Date(h.submittedAt * 1000).toISOString().split("T")[0],
       citation_online_date: new Date(h.submittedAt * 1000).toISOString().split("T")[0],
@@ -131,24 +137,25 @@ export default async function HypothesisLayout({ params, children }: Props) {
     url,
     datePublished: new Date(h.submittedAt * 1000).toISOString(),
     dateModified: new Date(h.updatedAt * 1000).toISOString(),
-    // Authorship stays hidden until results are revealed, as on the page itself.
-    ...(h.phase === "completed"
+    // Authors and agent are public; only the Arena's blind view masks them.
+    ...(h.authorNames.length || h.source !== "human"
       ? {
-          author:
-            h.source === "ai_agent"
+          author: h.hasExplicitAuthors
+            ? h.authorNames.map((name) => ({ "@type": "Person", name }))
+            : h.source === "ai_agent"
               ? {
                   "@type": "SoftwareApplication",
-                  name: agentLabel(h.source, h.agentName),
+                  name: agentLabel(h.source, h.agentName, h.agentModel),
                 }
-              : h.source === "human_agent"
-                ? [
-                    { "@type": "Person", name: h.authorName ?? "Community Contributor" },
-                    { "@type": "SoftwareApplication", name: h.agentName || "AI Agent" },
-                  ]
-                : {
-                    "@type": "Person",
-                    name: h.authorName ?? "Community Contributor",
-                  },
+              : { "@type": "Person", name: h.authorName ?? "Community Contributor" },
+          ...(h.source !== "human" && (h.hasExplicitAuthors || h.source === "human_agent")
+            ? {
+                contributor: {
+                  "@type": "SoftwareApplication",
+                  name: agentLabel(h.source, h.agentName, h.agentModel),
+                },
+              }
+            : {}),
         }
       : {}),
     ...(h.doi

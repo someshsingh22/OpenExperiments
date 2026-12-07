@@ -63,6 +63,47 @@ In particular, ICLR's `label=changed` includes decreases and is not the planned
 confirmatory `improved` outcome. Neither HF card specifies a dataset-wide license;
 source content remains subject to applicable OpenReview, ICLR, or Reddit terms.
 
+DOIs identify objects, never stages, and are never changed once set. A
+hypothesis's own concept DOI is minted on Zenodo (`hypothesis_dois`); ideas
+without one are cited by URL. OSF registration DOIs (`10.17605/OSF.IO/<GUID>`)
+identify the testing study and live on `experiments.registration_doi`; OSF mints
+them only once a registration is public. `hypotheses.authors` and
+`experiments.authors` list humans only, each with an `email`; `src/lib/authors.ts`
+matches emails to accounts at read time, so APIs/pages return `userId` (profile
+link) for account holders and the email (mailto:) only for non-users. Only
+Google-backed accounts (`google_id` set) count: password sign-up does not verify
+email ownership, so it must never claim an author's link, DOI rights or ORCID. Never
+return stored author lists unresolved. Agents are credited as contributors via
+`agent_name`/`agent_model`, never as authors. Authors and agent are public
+everywhere except the Arena blind view (`?from=arena` while not completed).
+Run `scripts/hypothesis-citations.sql` (idempotent) after migration
+`0013_citation_authors` to backfill the launch catalog.
+DOIs can be registered by the submitter, any listed author (matched by verified
+account email) or a user in `ADMIN_USER_IDS`. To mint in bulk from a trusted machine, run
+`npm run mint:dois -- --local|--remote` (see `scripts/mint-hypothesis-dois.ts`).
+It reuses the site's snapshot and mint code. `--local` mints only on the Zenodo
+sandbox and `--remote` only on production Zenodo, so sandbox DOIs never reach
+production D1. Snapshots credit the explicit authors as creators and name the
+agent in the notes; results are withheld until evaluation completes.
+
+## Topics & Personalization
+
+The `topics` array in `research-catalog.json` is the controlled interest
+vocabulary; every problem-statement `domain` must be a topic slug (the generator
+enforces this). Grow it by reviewing `topic_suggestions` (unmatched free text
+from signup) and adding topics to the catalog, never by inserting ad hoc rows.
+
+- `/api/topics` — public, cached vocabulary with counts and example questions.
+- `/api/interests` — private GET/PUT of the signed-in user's explicit interests
+  (`user_interests`) and `users.research_intents`. Interests are owner-only.
+- `/api/hypotheses/for-you` — private ranked feed. Keep `/api/hypotheses`
+  viewer-independent so it stays publicly cacheable.
+
+Ranking is pure logic in `src/lib/personalization.ts` (boost, not filter, with
+diversity slots and "because…" reasons); data access lives in
+`src/lib/interests.ts`. Explicit interests and implicit activity signals stay
+separate; implicit signals are derived at query time, not stored.
+
 ## Hypothesis Lifecycle
 
 ```

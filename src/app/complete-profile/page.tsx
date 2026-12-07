@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth-provider";
+import { InterestForm, type InterestSaveResult } from "@/components/interest-picker";
 import { ArrowRight } from "lucide-react";
 import { isSafeReturnTo } from "@/lib/safe-redirect";
 
@@ -14,7 +15,7 @@ export default function CompleteProfilePage() {
     const returnTo = new URLSearchParams(window.location.search).get("returnTo");
     // Full navigation: returnTo may be an API route (e.g. the MCP connector authorize step).
     if (returnTo && isSafeReturnTo(returnTo)) window.location.assign(returnTo);
-    else router.push("/");
+    else router.push("/explore");
   };
   const [name, setName] = useState("");
   const [position, setPosition] = useState("");
@@ -25,6 +26,9 @@ export default function CompleteProfilePage() {
   const [twitterHandle, setTwitterHandle] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  // Interests come first: they shape the Explore page the user lands on next.
+  const [step, setStep] = useState<"interests" | "profile">("interests");
+  const [interestNote, setInterestNote] = useState("");
 
   useEffect(() => {
     if (user) {
@@ -116,14 +120,58 @@ export default function CompleteProfilePage() {
   const inputClass =
     "w-full rounded-md border border-stone-200 px-3 py-2.5 text-sm text-stone-800 placeholder-stone-500 transition-colors focus:border-stone-600 focus:outline-none focus:ring-1 focus:ring-stone-600";
 
+  const handleInterestsSaved = ({ suggested }: InterestSaveResult) => {
+    setInterestNote(
+      suggested.length > 0
+        ? `Saved. We noted ${suggested.map((term) => `“${term}”`).join(", ")} as topics to consider adding.`
+        : "",
+    );
+    setStep("profile");
+  };
+
+  if (step === "interests") {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-12 sm:px-6">
+        <header className="mb-8 text-center">
+          <p className="mb-2 text-xs font-semibold tracking-wide text-stone-500 uppercase">
+            Step 1 of 2
+          </p>
+          <h1 className="type-title text-stone-900">What are you curious about?</h1>
+          <p className="mt-2 text-sm text-stone-600">
+            We use this to order Explore for you. You can change it any time from your profile.
+          </p>
+        </header>
+        <InterestForm
+          source="onboarding"
+          submitLabel="Continue"
+          onSaved={handleInterestsSaved}
+          secondaryLabel="Skip for now"
+          onSecondary={() => setStep("profile")}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-lg px-4 py-12 sm:px-6">
       <header className="mb-8 text-center">
+        <p className="mb-2 text-xs font-semibold tracking-wide text-stone-500 uppercase">
+          Step 2 of 2
+        </p>
         <h1 className="type-title text-stone-900">Complete your profile</h1>
         <p className="mt-2 text-sm text-stone-600">
           Tell us a bit about yourself so the community knows who you are.
         </p>
       </header>
+
+      {interestNote && (
+        <p
+          role="status"
+          className="mb-6 rounded-md border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-700"
+        >
+          {interestNote}
+        </p>
+      )}
 
       <form onSubmit={handleSubmit} className="space-y-5">
         {/* Name */}
@@ -253,6 +301,13 @@ export default function CompleteProfilePage() {
           >
             {submitting ? "Saving..." : "Save & Continue"}
             {!submitting && <ArrowRight className="h-3.5 w-3.5" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => setStep("interests")}
+            className="text-sm text-stone-600 hover:text-stone-900"
+          >
+            Back
           </button>
           <button
             type="button"

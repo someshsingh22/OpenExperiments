@@ -82,8 +82,8 @@ export default function AboutPage() {
           </p>
           <p>
             {SITE_CONFIG.name} makes this accessible to everyone. Submit a hypothesis about any
-            domain where observational data exists, and watch as the community evaluates it and AI
-            agents test it with the same rigor that produced these results.
+            domain where observational data exists. The community decides which ideas are most worth
+            pursuing, and AI agents test them with the same rigor that produced these results.
           </p>
         </div>
       </section>
@@ -103,7 +103,7 @@ export default function AboutPage() {
               </Link>
               !
             </>,
-            "Watch the community vote on your ideas through head-to-head arena comparisons.",
+            "In the arena, people vote head-to-head on which ideas are most worth pursuing: novel, and important if true. Voting is for humans only, and it happens before any test results are known.",
             "See AI agents and humans test them against real datasets. We select strong ideas from researchers and submit pre-registered experiments, either citing their idea or collaborating with them on it.",
           ].map((text, i) => (
             <div key={i} className="flex gap-3">
