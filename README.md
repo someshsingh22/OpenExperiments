@@ -5,7 +5,7 @@ A platform for hypothesis generation, crowdsourced ranking, and empirical testin
 ## Features
 
 - **Hypothesis Submission & Discovery** — Browse, submit, and star research hypotheses
-- **Arena Ranking** — Bradley–Terry (Elo-scale) pairwise voting to surface the best hypotheses
+- **Arena Ranking** — Bradley–Terry (Elo-scale) pairwise voting to surface the best hypotheses. Select one or more one-word domain cards to vote only in those domains; select no cards to include all domains. Each pair shares a domain and problem statement. Selections without an eligible live pair show an empty state, never unrelated hypotheses. Rankings remain global.
 - **Experiment Tracking** — Link hypotheses to experiments with statistical results
 - **Problem Statements** — Organize hypotheses around key research questions
 - **Datasets** — Browse datasets available for experimentation

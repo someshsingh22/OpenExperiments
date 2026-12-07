@@ -2,12 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestD1, seedHypothesis, type TestD1 } from "@/test-d1";
 import { newPairId } from "@/lib/arena-pairing";
 import { REFIT_KEY } from "@/lib/arena-ranking";
+import { cachedQuery } from "@/lib/edge-cache";
 
 const mocks = vi.hoisted(() => ({ getDB: vi.fn(), getSession: vi.fn() }));
 vi.mock("@/db", () => ({ getDB: mocks.getDB }));
 vi.mock("@/lib/auth", () => ({ getSession: mocks.getSession }));
 vi.mock("@/lib/edge-cache", () => ({
-  cachedQuery: (_key: string, _ttl: number, load: () => Promise<unknown>) => load(),
+  cachedQuery: vi.fn((_key: string, _ttl: number, load: () => Promise<unknown>) => load()),
   invalidateCached: async () => {},
 }));
 vi.mock("@cloudflare/next-on-pages", () => ({
@@ -29,13 +30,13 @@ interface Matchup {
 }
 
 let d1: TestD1;
-const request = () =>
-  new Request("https://example.test/api/arena/matchup", {
+const request = (query = "") =>
+  new Request(`https://example.test/api/arena/matchup${query}`, {
     headers: { "cf-connecting-ip": "203.0.113.7" },
   });
 
-async function serve() {
-  const response = await GET(request());
+async function serve(query = "") {
+  const response = await GET(request(query));
   expect(response.status).toBe(200);
   expect(response.headers.get("Cache-Control")).toBe("no-store");
   return ((await response.json()) as { data: Matchup }).data;
@@ -52,6 +53,112 @@ afterEach(() => {
 });
 
 describe("arena matchup GET", () => {
+  function seedFilteredPool() {
+    seedHypothesis(d1, "h-a");
+    seedHypothesis(d1, "h-b", { domains: ["persuasion", "memorability"] });
+    for (const id of ["h-c", "h-d"]) {
+      seedHypothesis(d1, id, { problemStatement: "Question two", domains: ["memorability"] });
+    }
+    seedHypothesis(d1, "h-archived", {
+      problemStatement: "Question two",
+      domains: ["memorability"],
+      phase: "completed",
+    });
+  }
+
+  it.each([
+    ["?domain=persuasion", ["h-a", "h-b"]],
+    ["?domain=memorability", ["h-c", "h-d"]],
+    ["?domain=memorability&domain=unknown", ["h-c", "h-d"]],
+  ])("restricts both sides before sampling for %s", async (query, expected) => {
+    seedFilteredPool();
+    for (let i = 0; i < 5; i++) {
+      const matchup = await serve(query);
+      expect([matchup.hypothesisA.id, matchup.hypothesisB.id].sort()).toEqual(expected);
+    }
+  });
+
+  it.each(["?domain=missing", "?domain=missing&domain=unknown", "?domain=%25", "?domain=persua"])(
+    "never falls back to unrelated pairs for %s",
+    async (query) => {
+      seedFilteredPool();
+      const response = await GET(request(query));
+      expect(response.status).toBe(404);
+      expect(await response.json()).toEqual({ error: "No matchups available" });
+    },
+  );
+
+  it("samples multiple selected domains without crossing domains within a pair", async () => {
+    for (const id of ["p1", "p2"]) seedHypothesis(d1, id);
+    for (const id of ["m1", "m2"]) seedHypothesis(d1, id, { domains: ["memorability"] });
+    seedHypothesis(d1, "other", { domains: ["software"] });
+    const seen = new Set<string>();
+    for (let i = 0; i < 30; i++) {
+      const matchup = await serve("?domain=persuasion&domain=memorability");
+      const ids = [matchup.hypothesisA.id, matchup.hypothesisB.id].sort().join();
+      expect(["m1,m2", "p1,p2"]).toContain(ids);
+      seen.add(ids);
+    }
+    expect(seen).toEqual(new Set(["m1,m2", "p1,p2"]));
+  });
+
+  it.each(["", "?domain=persuasion", "?domain=persuasion&domain=memorability"])(
+    "keeps problem statements separate even when they share selected domains for %s",
+    async (query) => {
+      for (const id of ["q1-a", "q1-b"]) seedHypothesis(d1, id);
+      for (const id of ["q2-a", "q2-b"]) {
+        seedHypothesis(d1, id, {
+          problemStatement: "Question two",
+          domains: ["persuasion", "memorability"],
+        });
+      }
+
+      for (let i = 0; i < 12; i++) {
+        const matchup = await serve(query);
+        const ids = [matchup.hypothesisA.id, matchup.hypothesisB.id].sort().join();
+        expect(["q1-a,q1-b", "q2-a,q2-b"]).toContain(ids);
+      }
+    },
+  );
+
+  it.each(["?domain=persuasion", "?domain=persuasion&domain=memorability"])(
+    "does not combine singleton problem statements to fill a selected domain for %s",
+    async (query) => {
+      seedHypothesis(d1, "q1-only");
+      seedHypothesis(d1, "q2-only", { problemStatement: "Question two" });
+      const response = await GET(request(query));
+      expect(response.status).toBe(404);
+      expect(await response.json()).toEqual({ error: "No matchups available" });
+    },
+  );
+
+  it.each(["", "?domain=persuasion&domain=memorability"])(
+    "returns no pair when hypotheses have no domain in common for %s",
+    async (query) => {
+      seedHypothesis(d1, "h-a");
+      seedHypothesis(d1, "h-b", { domains: ["memorability"] });
+      expect((await GET(request(query))).status).toBe(404);
+    },
+  );
+
+  it("separates cached selections and canonicalizes duplicate domains", async () => {
+    seedFilteredPool();
+    await serve("?domain=persuasion&domain=memorability&domain=persuasion");
+    expect(cachedQuery).toHaveBeenLastCalledWith(
+      'arena:pool:v2:["memorability","persuasion"]',
+      60,
+      expect.any(Function),
+    );
+    await serve("?domain=persuasion");
+    expect(cachedQuery).toHaveBeenLastCalledWith(
+      'arena:pool:v2:["persuasion"]',
+      60,
+      expect.any(Function),
+    );
+    await serve();
+    expect(cachedQuery).toHaveBeenLastCalledWith("arena:pool:v2:[]", 60, expect.any(Function));
+  });
+
   it("returns 404 when no question has two live hypotheses", async () => {
     seedHypothesis(d1, "h-a");
     seedHypothesis(d1, "h-b", { problemStatement: "Question two" });

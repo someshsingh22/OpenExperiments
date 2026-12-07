@@ -1,10 +1,32 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getHypotheses, getProblemStatements, getStarsBatch } from "./api";
+import { getHypotheses, getMatchup, getProblemStatements, getStarsBatch } from "./api";
 import { STAR_BATCH_LIMIT } from "./star-batch";
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("client request wrappers", () => {
+  it("encodes arena filters and preserves an unfiltered request", async () => {
+    const fetcher = vi.fn().mockImplementation(async () => Response.json({ data: null }));
+    vi.stubGlobal("fetch", fetcher);
+    await getMatchup({ domains: ["a & b", "media"] });
+    const url = new URL(fetcher.mock.calls[0][0], "https://example.test");
+    expect(url.searchParams.getAll("domain")).toEqual(["a & b", "media"]);
+    await getMatchup();
+    expect(fetcher).toHaveBeenLastCalledWith("/api/arena/matchup");
+    await getMatchup({ domains: [] });
+    expect(fetcher).toHaveBeenLastCalledWith("/api/arena/matchup");
+  });
+
+  it("treats an empty arena as empty data but propagates server failures", async () => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }));
+    vi.stubGlobal("fetch", fetcher);
+    expect(await getMatchup({ domains: ["memorability"] })).toEqual({ data: null });
+    await expect(getMatchup()).rejects.toThrow("API error: 503");
+  });
+
   it("encodes the problem statement filter without changing pagination", async () => {
     const fetcher = vi.fn().mockResolvedValue(Response.json({ data: [], total: 0 }));
     vi.stubGlobal("fetch", fetcher);

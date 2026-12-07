@@ -61,6 +61,16 @@ describe("samplePairs", () => {
     expect(samplePairs([entry("x", 0), entry("y", 1)], 4)).toEqual([]);
   });
 
+  it("deduplicates hypotheses sharing several domain groups", () => {
+    const pairs = samplePairs(
+      [entry("a", 0), entry("b", 0), entry("a", 1), entry("b", 1)],
+      4,
+      seeded(7),
+    );
+    expect(pairs).toHaveLength(1);
+    expect(pairs[0].map((hypothesis) => hypothesis.id).sort()).toEqual(["a", "b"]);
+  });
+
   function tally(pool: PoolEntry[]) {
     const random = seeded(3);
     const counts = new Map<string, number>();

@@ -1,11 +1,15 @@
-import { eq } from "drizzle-orm";
+import { and, eq, or, sql } from "drizzle-orm";
 import type { getDB } from "@/db";
 import { hypotheses } from "@/db/schema";
 import { BASE_RATING, winProbability } from "@/lib/arena-ranking";
 
 type DB = ReturnType<typeof getDB>;
 
-/** Candidate hypothesis for pairing. `group` indexes its problem statement. */
+export interface ArenaFilters {
+  domains?: string[];
+}
+
+/** Candidate hypothesis for pairing. `group` indexes its question and domain. */
 export interface PoolEntry {
   id: string;
   group: number;
@@ -17,33 +21,51 @@ export interface PoolEntry {
 const EXPLORATION = 0.1;
 
 /**
- * Live hypotheses that share a problem statement with at least one other.
- * Pairs never cross problem statements (e.g. CMV is never compared to ICLR).
- * Problem statements are reduced to small integers to keep the cached pool small.
+ * Live hypotheses that share a question and domain with at least one other.
+ * A multi-domain hypothesis can enter several groups; samplePairs deduplicates
+ * pairs across groups. Group keys become integers to keep the cached pool small.
  */
-export async function loadArenaPool(db: DB): Promise<PoolEntry[]> {
+export async function loadArenaPool(db: DB, filters: ArenaFilters = {}): Promise<PoolEntry[]> {
+  const conditions = [eq(hypotheses.phase, "live")];
+  if (filters.domains?.length) {
+    conditions.push(
+      or(
+        ...filters.domains.map(
+          (domain) =>
+            sql`exists (select 1 from json_each(${hypotheses.domains}) where value = ${domain})`,
+        ),
+      )!,
+    );
+  }
   const rows = await db
     .select({
       id: hypotheses.id,
       problemStatement: hypotheses.problemStatement,
+      domains: hypotheses.domains,
       rating: hypotheses.arenaElo,
       battles: hypotheses.arenaTotal,
     })
     .from(hypotheses)
-    .where(eq(hypotheses.phase, "live"));
+    .where(and(...conditions));
 
   const groups = new Map<string, number>();
   const sizes: number[] = [];
-  const pool = rows.map((row) => {
-    let group = groups.get(row.problemStatement);
-    if (group === undefined) {
-      group = sizes.length;
-      groups.set(row.problemStatement, group);
-      sizes.push(0);
-    }
-    sizes[group]++;
-    return { id: row.id, group, rating: row.rating, battles: row.battles ?? 0 };
-  });
+  const selected = new Set(filters.domains);
+  const pool = rows.flatMap((row) =>
+    [...new Set(row.domains)]
+      .filter((domain) => selected.size === 0 || selected.has(domain))
+      .map((domain) => {
+        const key = JSON.stringify([row.problemStatement, domain]);
+        let group = groups.get(key);
+        if (group === undefined) {
+          group = sizes.length;
+          groups.set(key, group);
+          sizes.push(0);
+        }
+        sizes[group]++;
+        return { id: row.id, group, rating: row.rating, battles: row.battles ?? 0 };
+      }),
+  );
   return pool.filter((entry) => sizes[entry.group] > 1);
 }
 
