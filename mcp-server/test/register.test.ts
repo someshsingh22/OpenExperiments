@@ -82,6 +82,7 @@ describe("OpenExperiments MCP", () => {
       "explore_hypotheses",
       "get_hypothesis",
       "get_ideation_guide",
+      "get_llm_vote_summary",
       "get_platform_guide",
       "get_research_context",
       "submit_experiment",
@@ -112,6 +113,19 @@ describe("OpenExperiments MCP", () => {
     ]);
     const { resources } = await client.listResources();
     assert.ok(resources.some((r) => r.uri === "skill://openexperiments/SKILL.md"));
+  });
+
+  it("reads public temporary LLM counts without exposing private alignment", async () => {
+    const { call, calls } = await connect(undefined, () => ({
+      body: { data: { active: true, totalVotes: 24, hypotheses: { "h-a": 12 } } },
+    }));
+    const result = await call("get_llm_vote_summary");
+    assert.equal(result.isError, false);
+    assert.match(result.text, /"totalVotes":24/);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].url, "https://oe.test/api/arena/llm-summary");
+    assert.equal(calls[0].init.method, "GET");
+    assert.equal(new Headers(calls[0].init.headers).has("Authorization"), false);
   });
 
   it("serves the Agent Skill via the MCP Skills extension with verifiable digests", async () => {

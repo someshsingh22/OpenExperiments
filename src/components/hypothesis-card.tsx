@@ -7,6 +7,7 @@ function isRevealed(h: Hypothesis): boolean {
 }
 import { EvidenceBadge } from "./evidence-badge";
 import { DomainTag } from "./domain-tag";
+import { TemporaryLlmBadge } from "./arena-llm";
 import {
   Brain,
   Cpu,
@@ -67,6 +68,7 @@ export function HypothesisCard({
           {hypothesis.domain.map((d) => (
             <DomainTag key={d} domain={d} />
           ))}
+          <TemporaryLlmBadge hypothesisId={hypothesis.id} />
         </div>
 
         <p className="type-statement mb-3 line-clamp-3 text-base leading-snug text-stone-900">

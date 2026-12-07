@@ -88,6 +88,7 @@ vi.mock("@/components/domain-tag", () => ({ DomainTag: "span" }));
 vi.mock("next/link", () => ({ default: "a" }));
 
 type Props = {
+  role?: string;
   "aria-pressed"?: boolean;
   children?: React.ReactNode;
   onClick?: () => void | Promise<void>;
@@ -607,6 +608,36 @@ describe("arena request and mutation guards", () => {
     expect(text()).toContain("Next matchup");
     await vote();
     expect(api.castVote).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the human vote caption outside the three distribution segments", async () => {
+    render();
+    await flush();
+    await button("Test A")();
+    await flush();
+    const bar = elements().find((element) => element.props.role === "img");
+    expect(bar).toBeDefined();
+    const segments = React.Children.toArray(bar?.props.children).filter(React.isValidElement);
+    expect(segments).toHaveLength(3);
+    expect(segments.every((segment) => segment.type === "div")).toBe(true);
+    expect(text(bar)).not.toContain("Bar excludes");
+    expect(text()).toContain("Bar excludes “Neither” votes.");
+  });
+
+  it("clears the previous account's vote reveal and rejects its in-flight vote response", async () => {
+    const pending = deferred<{ data: { totalVotes: number } }>();
+    api.castVote.mockReturnValueOnce(pending.promise);
+    render();
+    await flush();
+    const vote = button("Test A")();
+    auth.user = { id: "user-2" };
+    render();
+    pending.resolve({ data: { totalVotes: 1 } });
+    await vote;
+    await flush();
+    expect(text()).toContain("Test A");
+    expect(text()).not.toContain("Next matchup");
+    expect(text()).not.toContain("Human votes");
   });
 
   it("does not update state from requests completed after unmount", async () => {

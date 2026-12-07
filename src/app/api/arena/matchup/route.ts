@@ -18,6 +18,7 @@ import {
   refitDue,
   runClaimedRefit,
 } from "@/lib/arena-ranking";
+import { loadLlmCampaign, preferredLlmPairs } from "@/lib/llm-alignment";
 
 /** Pairs fetched per request so one this voter already judged can be skipped. */
 const CANDIDATES = 4;
@@ -30,12 +31,18 @@ export async function GET(request: Request) {
     domains: [...new Set(searchParams.getAll("domain").filter(Boolean))].sort(),
   };
   const poolKey = `arena:pool:v2:${JSON.stringify(filters.domains)}`;
-  const [pool, voter] = await Promise.all([
+  const [pool, voter, campaign] = await Promise.all([
     cachedQuery(poolKey, POOL_TTL_SECONDS, () => loadArenaPool(db, filters)),
     arenaVoter(request),
+    loadLlmCampaign(db),
   ]);
 
-  const candidates = samplePairs(pool, CANDIDATES);
+  const preferred = await preferredLlmPairs(db, pool, voter, CANDIDATES, campaign, filters.domains);
+  const preferredIds = new Set(preferred.map(([a, b]) => newPairId(a.id, b.id)));
+  const candidates = [
+    ...preferred,
+    ...samplePairs(pool, CANDIDATES).filter(([a, b]) => !preferredIds.has(newPairId(a.id, b.id))),
+  ];
   if (candidates.length === 0) {
     return Response.json({ error: "No matchups available" }, { status: 404 });
   }
@@ -143,5 +150,10 @@ export async function GET(request: Request) {
     return Response.json({ error: "No matchups available" }, { status: 404 });
   }
 
-  return Response.json({ data: choice.matchup }, { headers: { "Cache-Control": "no-store" } });
+  const pairId = newPairId(choice.matchup.hypothesisA.id, choice.matchup.hypothesisB.id);
+  const llmVoteCount = campaign?.pairs.find((pair) => pair.pairId === pairId)?.votes.length ?? 0;
+  return Response.json(
+    { data: { ...choice.matchup, llmVoteCount } },
+    { headers: { "Cache-Control": "private, no-store", Vary: "Cookie" } },
+  );
 }

@@ -6,6 +6,7 @@ import {
   index,
   uniqueIndex,
   primaryKey,
+  foreignKey,
 } from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
 import type { OsfCharacterization } from "@/lib/osf";
@@ -391,6 +392,57 @@ export const arenaVotes = sqliteTable(
     uniqueIndex("idx_arena_votes_user_matchup")
       .on(table.matchupId, table.userId)
       .where(sql`${table.userId} IS NOT NULL`),
+  ],
+);
+
+// Temporary machine judgments never enter arena_votes or human ranking counters.
+export const arenaLlmCampaigns = sqliteTable("arena_llm_campaigns", {
+  id: text("id").primaryKey(),
+  enabled: integer("enabled").notNull().default(1),
+  expiresAt: integer("expires_at").notNull(),
+  threshold: integer("threshold").notNull().default(12),
+  judges: text("judges").notNull(),
+  createdAt: integer("created_at").notNull(),
+});
+
+export const arenaLlmPairs = sqliteTable(
+  "arena_llm_pairs",
+  {
+    campaignId: text("campaign_id")
+      .notNull()
+      .references(() => arenaLlmCampaigns.id, { onDelete: "cascade" }),
+    pairId: text("pair_id").notNull(),
+    hypothesisAId: text("hypothesis_a_id")
+      .notNull()
+      .references(() => hypotheses.id, { onDelete: "cascade" }),
+    hypothesisBId: text("hypothesis_b_id")
+      .notNull()
+      .references(() => hypotheses.id, { onDelete: "cascade" }),
+    statementA: text("statement_a").notNull(),
+    statementB: text("statement_b").notNull(),
+    problemStatement: text("problem_statement").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.campaignId, table.pairId] })],
+);
+
+export const arenaLlmVotes = sqliteTable(
+  "arena_llm_votes",
+  {
+    campaignId: text("campaign_id").notNull(),
+    pairId: text("pair_id").notNull(),
+    family: text("family").notNull(),
+    model: text("model").notNull(),
+    vote: text("vote", { enum: ["a", "b", "tie", "both_weak"] }).notNull(),
+    reason: text("reason").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.campaignId, table.pairId, table.family] }),
+    foreignKey({
+      columns: [table.campaignId, table.pairId],
+      foreignColumns: [arenaLlmPairs.campaignId, arenaLlmPairs.pairId],
+    }).onDelete("cascade"),
   ],
 );
 

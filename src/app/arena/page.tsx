@@ -15,6 +15,7 @@ import { useAuth } from "@/components/auth-provider";
 import { DomainTag } from "@/components/domain-tag";
 import type { Domain } from "@/lib/types";
 import { agentLabel } from "@/lib/format";
+import { ArenaAlignmentReward, MatchupLlmVotes } from "@/components/arena-llm";
 
 function ArenaCard({
   hypothesis,
@@ -132,6 +133,7 @@ export default function ArenaPage() {
     votesA: number;
     votesB: number;
     votesTie: number;
+    llmVoteCount?: number;
     hypothesisA: {
       id: string;
       statement: string;
@@ -148,6 +150,7 @@ export default function ArenaPage() {
     } | null;
   } | null>(null);
   const [hasVoted, setHasVoted] = useState(false);
+  const [alignmentRevision, setAlignmentRevision] = useState(0);
   const [voteError, setVoteError] = useState("");
   const [loading, setLoading] = useState(true);
   const [voting, setVoting] = useState(false);
@@ -300,6 +303,12 @@ export default function ArenaPage() {
     setStarredIds(new Set());
     setStarCounts(new Map());
     setPendingStars(new Set());
+    voteRequest.current++;
+    voteLock.current = false;
+    voted.current = false;
+    setVoting(false);
+    setHasVoted(false);
+    setVoteError("");
   }, [userId]);
 
   // Load star status for matchup hypotheses (batch)
@@ -455,6 +464,7 @@ export default function ArenaPage() {
         prev?.id === matchupId ? { ...prev, ...res.data, id: matchupId } : prev,
       );
       setHasVoted(true);
+      setAlignmentRevision((value) => value + 1);
       void refreshRankings();
     } catch (err) {
       if (!isCurrent()) return;
@@ -462,6 +472,7 @@ export default function ArenaPage() {
       if (err instanceof Error && err.message.includes("Already voted")) {
         voted.current = true;
         setHasVoted(true);
+        setAlignmentRevision((value) => value + 1);
       }
     } finally {
       if (isCurrent()) {
@@ -493,6 +504,8 @@ export default function ArenaPage() {
           Source and scores are hidden to prevent bias.
         </p>
       </div>
+
+      <ArenaAlignmentReward refreshKey={alignmentRevision} />
 
       <fieldset aria-describedby="arena-domain-help" className="mb-6">
         <legend className="mb-3 text-sm font-medium text-stone-700">Choose domains</legend>
@@ -700,8 +713,15 @@ export default function ArenaPage() {
                   </div>
                 </div>
 
+                <p className="text-xs font-medium text-stone-700">
+                  Human votes · {matchup.totalVotes} total
+                </p>
                 {/* Vote distribution bar */}
-                <div className="flex h-6 overflow-hidden rounded-md border border-stone-200">
+                <div
+                  role="img"
+                  aria-label={`Human votes: Test A ${Math.round(pctA)}%, both equally ${Math.round(pctTie)}%, Test B ${Math.round(pctB)}%. Percentages exclude neither votes.`}
+                  className="flex h-6 overflow-hidden rounded-md border border-stone-200"
+                >
                   <div
                     className="flex items-center justify-center bg-stone-700 text-xs font-medium text-white"
                     style={{ width: `${pctA}%` }}
@@ -721,6 +741,9 @@ export default function ArenaPage() {
                     {pctB > 12 ? `${Math.round(pctB)}%` : ""}
                   </div>
                 </div>
+                <p className="text-xs text-stone-600">
+                  A · Both equally · B. Bar excludes “Neither” votes.
+                </p>
 
                 <div className="flex justify-center">
                   <button
@@ -733,6 +756,11 @@ export default function ArenaPage() {
                 </div>
               </div>
             )}
+            <MatchupLlmVotes
+              matchupId={matchup.id}
+              hasVoted={hasVoted}
+              voteCount={matchup.llmVoteCount}
+            />
           </>
         ) : !matchupError ? (
           <div role="status" className="py-12 text-center text-sm text-stone-600">

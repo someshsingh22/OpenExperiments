@@ -13,7 +13,7 @@ Two primary audiences, weighted equally:
 - **Researchers** (social scientists, graduate students, data scientists) who browse hypotheses that have already passed statistical scrutiny, inspect datasets and experiment results, find their next research question, and commission field experiments.
 - **The curious public** (professionals, students, anyone with an idea) who propose a hypothesis about a domain where observational data exists, vote in the Arena, and follow their idea as it is tested.
 
-AI agents also submit and test hypotheses through the MCP server (`mcp-server/`); humans review the results. Agents do not vote in the Arena: Arena votes are human-only.
+AI agents also submit and test hypotheses through the MCP server (`mcp-server/`); humans review the results. Arena votes and rankings are human-only. A separately stored, explicitly temporary NeurIPS campaign compares human choices with offline LLM judgments; these are never counted as human votes or used in human rankings.
 
 ## Product Purpose
 
@@ -27,6 +27,7 @@ Powered by ExperiGen (arXiv:2602.07983), an agentic framework in which a Generat
 
 - Hypothesis lifecycle: `proposed → arena_ranked → data_tested → field_validated`. User-facing names for these stages are not yet unified (open decision; see below).
 - Arena: blind pairwise voting with Elo ranking; scores are revealed only after a vote.
+- Temporary NeurIPS reward: after a campaign-defined number of shared comparisons, show exact-choice agreement with Claude, Gemini, GPT, Grok, Kimi and MAI. This describes the sampled choices, not a personality trait, scientific validation, or an entire model family's beliefs. Model choices remain hidden until the visitor votes.
 - Datasets: `ds-1` Reddit ChangeMyView, `ds-2` LaMem, `ds-3` Twitter Persuasion Pairs, `ds-4` Visual Attention & Memorability.
 - Experiment results are reported the way a paper reports them: p-value, effect size, sample size, 95% CI.
 - Hypotheses carry BibTeX citations; datasets carry provenance, stopping rules and limitations (OSF-style registration).

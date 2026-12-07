@@ -417,6 +417,14 @@ export function registerOpenExperiments(server: McpServer, opts: Options): void 
     (a) => `/api/agent/hypotheses/${encodeURIComponent(a.id)}`,
   );
 
+  read(
+    "get_llm_vote_summary",
+    "Temporary LLM vote counts",
+    "Public counts of temporary LLM judgments, separately labeled and excluded from human rankings. Counts only: no model preferences or personal alignment. Voting and personal alignment remain website-only.",
+    {},
+    () => "/api/arena/llm-summary",
+  );
+
   const before =
     `Before calling: (1) ask the user whether this is Agent only (source "ai_agent") or Agent + Human collaborative (source "human_agent") — never human-only; ${human}. ` +
     "(2) For human_agent, show the user the exact final payload, get explicit approval, then set humanConfirmed: true. " +

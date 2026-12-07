@@ -1,10 +1,49 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getHypotheses, getMatchup, getProblemStatements, getStarsBatch } from "./api";
+import {
+  getArenaAlignment,
+  getHypotheses,
+  getLlmVoteSummary,
+  getMatchup,
+  getProblemStatements,
+  getStarsBatch,
+  getTemporaryLlmVotes,
+} from "./api";
 import { STAR_BATCH_LIMIT } from "./star-batch";
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("client request wrappers", () => {
+  it("never shared-caches private comparisons and safely encodes pair IDs", async () => {
+    const fetcher = vi.fn().mockImplementation(async () => Response.json({ data: null }));
+    vi.stubGlobal("fetch", fetcher);
+    const controller = new AbortController();
+    await getArenaAlignment({ signal: controller.signal });
+    expect(fetcher).toHaveBeenLastCalledWith("/api/arena/alignment", {
+      signal: controller.signal,
+      cache: "no-store",
+    });
+    await getTemporaryLlmVotes("pair & one");
+    expect(fetcher).toHaveBeenLastCalledWith("/api/arena/llm?matchupId=pair+%26+one", {
+      cache: "no-store",
+    });
+  });
+
+  it("shares one cached public summary request across many hypothesis cards", async () => {
+    const fetcher = vi.fn().mockImplementation(async () =>
+      Response.json({
+        data: {
+          active: true,
+          totalVotes: 6,
+          hypotheses: { a: 6 },
+          expiresAt: null,
+        },
+      }),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    await Promise.all(Array.from({ length: 20 }, () => getLlmVoteSummary()));
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(fetcher).toHaveBeenCalledWith("/api/arena/llm-summary", undefined);
+  });
   it("encodes arena filters and preserves an unfiltered request", async () => {
     const fetcher = vi.fn().mockImplementation(async () => Response.json({ data: null }));
     vi.stubGlobal("fetch", fetcher);

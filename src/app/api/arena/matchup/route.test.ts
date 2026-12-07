@@ -38,7 +38,7 @@ const request = (query = "") =>
 async function serve(query = "") {
   const response = await GET(request(query));
   expect(response.status).toBe(200);
-  expect(response.headers.get("Cache-Control")).toBe("no-store");
+  expect(response.headers.get("Cache-Control")).toBe("private, no-store");
   return ((await response.json()) as { data: Matchup }).data;
 }
 
@@ -187,8 +187,8 @@ describe("arena matchup GET", () => {
       expect(matchup.hypothesisA).not.toHaveProperty("rationale");
     }
     expect(d1.rows("SELECT * FROM arena_matchups")).toEqual([]);
-    // Pool read, then one batch of marker + matchups + details.
-    expect(d1.roundTrips.slice(0, 2)).toEqual([1, 3]);
+    // Pool + campaign reads, then one batch of marker + matchups + details.
+    expect(d1.roundTrips.slice(0, 3)).toEqual([1, 1, 3]);
   });
 
   it("presents an existing row in the sampled orientation with matching counters", async () => {

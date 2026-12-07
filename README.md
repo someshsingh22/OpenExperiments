@@ -6,6 +6,7 @@ A platform for hypothesis generation, crowdsourced ranking, and empirical testin
 
 - **Hypothesis Submission & Discovery** — Browse, submit, and star research hypotheses
 - **Arena Ranking** — Bradley–Terry (Elo-scale) pairwise voting to surface the best hypotheses. Select one or more one-word domain cards to vote only in those domains; select no cards to include all domains. Each pair shares a domain and problem statement. Selections without an eligible live pair show an empty state, never unrelated hypotheses. Rankings remain global.
+- **Temporary LLM comparison** — Separately labeled judge votes from six model families and a personal agreement chart after enough shared comparisons. LLM judgments never contribute to human vote counts or rankings.
 - **Experiment Tracking** — Link hypotheses to experiments with statistical results
 - **Problem Statements** — Organize hypotheses around key research questions
 - **Datasets** — Browse datasets available for experimentation
@@ -65,6 +66,61 @@ contributions are retained. Password-only accounts cannot sign in again until a
 separate recovery/linking process is provided. A Google login whose email belongs
 to another account returns an explicit 409 instead of automatically linking it or
 overwriting the account.
+
+## Temporary NeurIPS LLM comparison
+
+The temporary campaign uses one model per family (Claude, Gemini, GPT, Grok, Kimi,
+MAI) to judge the same question as visitors: which of two ideas is more worth
+testing? Only live hypotheses sharing a problem statement and domain are paired.
+Judges receive public statements, not authors, existing votes or study outcomes.
+Choices include A, B, both equally and neither. Model identity, effort, timestamps,
+statement snapshots and a short reason are retained with each judgment.
+
+LLM judgments live exclusively in `arena_llm_campaigns`, `arena_llm_pairs` and
+`arena_llm_votes`. They never increment `arena_votes`, human matchup counters,
+Bradley–Terry ratings, wins or lifecycle state. Temporary counts are labeled;
+per-pair model choices are revealed only after the visitor votes.
+
+The chart uses exact-choice agreement on comparisons shared by all six judges,
+with the same denominator for every model. Its unlock threshold comes from the
+campaign, not the browser; it is a participation milestone, not a statistically
+validated personality assessment. Ties for closest model are retained.
+Incomplete, expired, disabled or edited-statement comparisons are excluded.
+The initial campaign expires January 8, 2027 (UTC).
+
+The initial population is 936 actual judgments across 156 pairs and 78 live
+hypotheses (four opponents per idea, 24 LLM judgments per idea). The other 21
+hypotheses are completed and are not eligible for Arena voting. Models disagree
+on 114 of the 156 pairs. The participation milestone is **12 shared pairwise
+votes**, chosen to keep the conference interaction short while sampling several
+choices; it does not establish a reliable psychological profile. Sign in before
+voting to collect personal progress. Anonymous voting remains available, but
+shared conference IP addresses are not used to infer a personal alignment.
+
+Collect or resume judgments through the local Copilot proxy, preserving its
+checkpoint directory outside the repository:
+
+```bash
+node scripts/llm-judges.mjs /absolute/path/to/judge-checkpoints
+node scripts/llm-judges.mjs /absolute/path/to/judge-checkpoints --summarize
+```
+
+The second command validates and exports existing checkpoints without model calls.
+Review the generated `summary.json` and `import.sql`, apply schema migrations,
+then import the SQL with Wrangler. No browser request calls an LLM or exposes a
+provider credential.
+
+To hide the campaign immediately without losing its provenance:
+
+```bash
+npm run wrangler -- d1 execute openexperiments-db --remote --command="UPDATE arena_llm_campaigns SET enabled = 0 WHERE id = 'neurips-2026-temporary'"
+```
+
+To permanently remove only its LLM data (human votes and rankings are preserved):
+
+```bash
+npm run wrangler -- d1 execute openexperiments-db --remote --file=scripts/remove-temporary-llm-votes.sql
+```
 
 ## Traffic analytics
 
