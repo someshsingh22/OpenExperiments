@@ -17,6 +17,103 @@ import type { Domain } from "@/lib/types";
 import { agentLabel } from "@/lib/format";
 import { ArenaAlignmentReward, MatchupLlmVotes } from "@/components/arena-llm";
 
+type ArenaHypothesis = {
+  id: string;
+  statement: string;
+  domain: string[];
+  source?: string;
+  agentName?: string | null;
+};
+type ArenaMatchup = {
+  id: string;
+  totalVotes: number;
+  votesA: number;
+  votesB: number;
+  votesTie: number;
+  llmVoteCount?: number;
+  hypothesisA: ArenaHypothesis | null;
+  hypothesisB: ArenaHypothesis | null;
+};
+type ArenaView = {
+  matchup: ArenaMatchup | null;
+  hasVoted: boolean;
+  domains: string[];
+  userId: string | null;
+  savedAt: number;
+};
+
+// Per-tab snapshot so returning from a hypothesis page (browser Back) restores
+// the same matchup instead of drawing a new random pair.
+const ARENA_VIEW_KEY = "arena:view:v1";
+const ARENA_VIEW_TTL_MS = 30 * 60 * 1000;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+const isStringArray = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((entry) => typeof entry === "string");
+const isHypothesis = (value: unknown): value is ArenaHypothesis | null =>
+  value === null ||
+  (isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.statement === "string" &&
+    isStringArray(value.domain));
+const isMatchup = (value: unknown): value is ArenaMatchup =>
+  isRecord(value) &&
+  typeof value.id === "string" &&
+  typeof value.totalVotes === "number" &&
+  typeof value.votesA === "number" &&
+  typeof value.votesB === "number" &&
+  typeof value.votesTie === "number" &&
+  isHypothesis(value.hypothesisA) &&
+  isHypothesis(value.hypothesisB);
+
+function arenaStorage(): Storage | null {
+  try {
+    return typeof sessionStorage === "undefined" ? null : sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
+function readArenaView(): ArenaView | null {
+  try {
+    const raw = arenaStorage()?.getItem(ARENA_VIEW_KEY);
+    if (!raw) return null;
+    const value: unknown = JSON.parse(raw);
+    if (
+      !isRecord(value) ||
+      !isStringArray(value.domains) ||
+      typeof value.savedAt !== "number" ||
+      typeof value.hasVoted !== "boolean" ||
+      !(value.userId === null || typeof value.userId === "string") ||
+      !(value.matchup === null || isMatchup(value.matchup))
+    ) {
+      return null;
+    }
+    const fresh = Date.now() - value.savedAt < ARENA_VIEW_TTL_MS;
+    return {
+      matchup: fresh ? value.matchup : null,
+      hasVoted: fresh && value.hasVoted,
+      domains: value.domains,
+      userId: value.userId,
+      savedAt: value.savedAt,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeArenaView(view: ArenaView | null) {
+  try {
+    const storage = arenaStorage();
+    if (!storage) return;
+    if (view) storage.setItem(ARENA_VIEW_KEY, JSON.stringify(view));
+    else storage.removeItem(ARENA_VIEW_KEY);
+  } catch {
+    // Storage may be full or disabled; restoring is best-effort.
+  }
+}
+
 function ArenaCard({
   hypothesis,
   label,
@@ -127,28 +224,8 @@ function ArenaCard({
 
 export default function ArenaPage() {
   const { user, setShowAuthModal } = useAuth();
-  const [matchup, setMatchup] = useState<{
-    id: string;
-    totalVotes: number;
-    votesA: number;
-    votesB: number;
-    votesTie: number;
-    llmVoteCount?: number;
-    hypothesisA: {
-      id: string;
-      statement: string;
-      domain: string[];
-      source?: string;
-      agentName?: string | null;
-    } | null;
-    hypothesisB: {
-      id: string;
-      statement: string;
-      domain: string[];
-      source?: string;
-      agentName?: string | null;
-    } | null;
-  } | null>(null);
+  const [matchup, setMatchup] = useState<ArenaMatchup | null>(null);
+  const [viewRestored, setViewRestored] = useState(false);
   const [hasVoted, setHasVoted] = useState(false);
   const [alignmentRevision, setAlignmentRevision] = useState(0);
   const [voteError, setVoteError] = useState("");
@@ -180,6 +257,7 @@ export default function ArenaPage() {
   const voteRequest = useRef(0);
   const accountGeneration = useRef(0);
   const starAccount = useRef(userId);
+  const voteAccount = useRef(userId);
   const starVersions = useRef(new Map<string, number>());
   const starLocks = useRef(new Set<string>());
   const matchupLock = useRef(false);
@@ -289,10 +367,36 @@ export default function ArenaPage() {
   }, []);
 
   useEffect(() => {
-    void loadMatchup();
+    const saved = readArenaView();
+    if (saved) {
+      currentDomains.current = saved.domains;
+      setSelectedDomains(saved.domains);
+    }
+    if (saved?.matchup) {
+      const restoredVote = saved.hasVoted && saved.userId === (voteAccount.current ?? null);
+      currentMatchupId.current = saved.matchup.id;
+      voted.current = restoredVote;
+      setMatchup(saved.matchup);
+      setHasVoted(restoredVote);
+      setLoading(false);
+    } else {
+      void loadMatchup();
+    }
+    setViewRestored(true);
     void refreshRankings();
     void loadFilters();
   }, [loadMatchup, refreshRankings, loadFilters]);
+
+  useEffect(() => {
+    if (!viewRestored) return;
+    writeArenaView({
+      matchup,
+      hasVoted,
+      domains: selectedDomains,
+      userId: userId ?? null,
+      savedAt: Date.now(),
+    });
+  }, [viewRestored, matchup, hasVoted, selectedDomains, userId]);
 
   useEffect(() => {
     starAccount.current = userId;
@@ -303,6 +407,10 @@ export default function ArenaPage() {
     setStarredIds(new Set());
     setStarCounts(new Map());
     setPendingStars(new Set());
+    // Only a real account change invalidates the vote state; the initial run
+    // must keep a vote reveal restored from the session snapshot.
+    if (voteAccount.current === userId) return;
+    voteAccount.current = userId;
     voteRequest.current++;
     voteLock.current = false;
     voted.current = false;
@@ -456,6 +564,7 @@ export default function ArenaPage() {
       mounted.current && request === voteRequest.current && matchupId === currentMatchupId.current;
     setVoting(true);
     setVoteError("");
+    let unavailable = false;
     try {
       const res = await castVote(matchupId, vote);
       if (!isCurrent()) return;
@@ -469,6 +578,8 @@ export default function ArenaPage() {
     } catch (err) {
       if (!isCurrent()) return;
       setVoteError(err instanceof Error ? err.message : "Failed to submit vote");
+      // A restored pair may have left the pool (e.g. a hypothesis is no longer live).
+      unavailable = err instanceof Error && err.message === "Matchup not found";
       if (err instanceof Error && err.message.includes("Already voted")) {
         voted.current = true;
         setHasVoted(true);
@@ -478,6 +589,11 @@ export default function ArenaPage() {
       if (isCurrent()) {
         voteLock.current = false;
         setVoting(false);
+        if (unavailable) {
+          currentMatchupId.current = null;
+          setMatchup(null);
+          void loadMatchup();
+        }
       }
     }
   };
