@@ -327,13 +327,14 @@ describe("personal alignment and post-vote disclosure", () => {
 });
 
 describe("judged-pair sampling", () => {
-  it("prioritizes an unvoted judged pair while exposing only the exact count", async () => {
+  it("prioritizes an unvoted judged pair without exposing LLM votes", async () => {
     const response = await matchup(request("matchup?domain=persuasion"));
     const body = (await response.json()) as {
-      data: { llmVoteCount: number; hypothesisA: { id: string }; hypothesisB: { id: string } };
+      data: Record<string, unknown> & { hypothesisA: { id: string }; hypothesisB: { id: string } };
     };
     expect([body.data.hypothesisA.id, body.data.hypothesisB.id].sort()).toEqual(["h-a", "h-b"]);
-    expect(body.data.llmVoteCount).toBe(6);
+    expect(body.data).not.toHaveProperty("llmVoteCount");
+    expect(JSON.stringify(body).toLowerCase()).not.toContain("llm");
     expect(JSON.stringify(body)).not.toContain("claude-medium");
     expect(JSON.stringify(body)).not.toContain("Private reasoning");
   });
@@ -371,7 +372,7 @@ describe("judged-pair sampling", () => {
     await d1.db.update(arenaLlmCampaigns).set({ enabled: 0 });
     const response = await matchup(request("matchup?domain=persuasion"));
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ data: { llmVoteCount: 0 } });
+    expect(await response.json()).not.toHaveProperty("data.llmVoteCount");
   });
 
   it("human voting changes human counts but never appends or changes machine judgments", async () => {

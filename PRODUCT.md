@@ -27,7 +27,7 @@ Powered by ExperiGen (arXiv:2602.07983), an agentic framework in which a Generat
 
 - Hypothesis lifecycle: `proposed → arena_ranked → data_tested → field_validated`. User-facing names for these stages are not yet unified (open decision; see below).
 - Arena: blind pairwise voting with Elo ranking; scores are revealed only after a vote.
-- Temporary NeurIPS reward: after a campaign-defined number of shared comparisons, show exact-choice agreement with Claude, Gemini, GPT, Grok, Kimi and MAI. This describes the sampled choices, not a personality trait, scientific validation, or an entire model family's beliefs. Model choices remain hidden until the visitor votes.
+- Temporary NeurIPS LLM campaign: offline judgments from Claude, Gemini, GPT, Grok, Kimi and MAI are collected for research only. Participants are blind to it: no LLM vote counts, model choices or agreement are shown in the product.
 - Datasets: `ds-1` Reddit ChangeMyView, `ds-2` LaMem, `ds-3` Twitter Persuasion Pairs, `ds-4` Visual Attention & Memorability.
 - Experiment results are reported the way a paper reports them: p-value, effect size, sample size, 95% CI.
 - Hypotheses carry BibTeX citations; datasets carry provenance, stopping rules and limitations (OSF-style registration).

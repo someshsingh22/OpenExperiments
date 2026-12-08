@@ -6,7 +6,6 @@ A platform for hypothesis generation, crowdsourced ranking, and empirical testin
 
 - **Hypothesis Submission & Discovery** — Browse, submit, and star research hypotheses
 - **Arena Ranking** — Bradley–Terry (Elo-scale) pairwise voting to surface the best hypotheses. Select one or more one-word domain cards to vote only in those domains; select no cards to include all domains. Each pair shares a domain and problem statement. Selections without an eligible live pair show an empty state, never unrelated hypotheses. Rankings remain global.
-- **Temporary LLM comparison** — Separately labeled judge votes from six model families and a personal agreement chart after enough shared comparisons. LLM judgments never contribute to human vote counts or rankings.
 - **Experiment Tracking** — Link hypotheses to experiments with statistical results
 - **Problem Statements** — Organize hypotheses around key research questions
 - **Datasets** — Browse datasets available for experimentation
@@ -78,13 +77,18 @@ statement snapshots and a short reason are retained with each judgment.
 
 LLM judgments live exclusively in `arena_llm_campaigns`, `arena_llm_pairs` and
 `arena_llm_votes`. They never increment `arena_votes`, human matchup counters,
-Bradley–Terry ratings, wins or lifecycle state. Temporary counts are labeled;
-per-pair model choices are revealed only after the visitor votes.
+Bradley–Terry ratings, wins or lifecycle state.
 
-The chart uses exact-choice agreement on comparisons shared by all six judges,
-with the same denominator for every model. Its unlock threshold comes from the
-campaign, not the browser; it is a participation milestone, not a statistically
-validated personality assessment. Ties for closest model are retained.
+Arena participants are blind to the campaign: the UI and the public matchup
+response never show LLM vote counts, model choices or alignment. Judged pairs
+are only prioritized when sampling matchups. The `/api/arena/alignment`,
+`/api/arena/llm` and `/api/arena/llm-summary` endpoints remain for offline
+analysis but are not called by the app.
+
+Alignment uses exact-choice agreement on comparisons shared by all six judges,
+with the same denominator for every model. Its threshold comes from the
+campaign; it is a participation milestone, not a statistically validated
+personality assessment. Ties for closest model are retained.
 Incomplete, expired, disabled or edited-statement comparisons are excluded.
 The initial campaign expires January 8, 2027 (UTC).
 
@@ -93,11 +97,9 @@ hypotheses (four opponents per idea, 24 LLM judgments per idea). The other 21
 hypotheses are completed and are not eligible for Arena voting. Models disagree
 on 114 of the 156 pairs. The participation milestone is **12 shared pairwise
 votes**, chosen to keep the conference interaction short while sampling several
-choices; it does not establish a reliable psychological profile. Sign in before
-voting to collect personal progress. Anonymous voting remains available, but
-shared conference IP addresses are not used to infer a personal alignment.
-NeurIPS badge participants also collect progress through their event session;
-they do not need a second Google sign-in.
+choices; it does not establish a reliable psychological profile. Personal
+alignment is computed only for signed-in voters (including NeurIPS badge
+sessions); shared conference IP addresses are not used to infer it.
 
 Collect or resume judgments through the local Copilot proxy, preserving its
 checkpoint directory outside the repository:

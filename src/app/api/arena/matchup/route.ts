@@ -150,10 +150,8 @@ export async function GET(request: Request) {
     return Response.json({ error: "No matchups available" }, { status: 404 });
   }
 
-  const pairId = newPairId(choice.matchup.hypothesisA.id, choice.matchup.hypothesisB.id);
-  const llmVoteCount = campaign?.pairs.find((pair) => pair.pairId === pairId)?.votes.length ?? 0;
   return Response.json(
-    { data: { ...choice.matchup, llmVoteCount } },
+    { data: choice.matchup },
     { headers: { "Cache-Control": "private, no-store", Vary: "Cookie" } },
   );
 }
