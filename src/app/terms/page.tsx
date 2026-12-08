@@ -73,8 +73,7 @@ export default function TermsPage() {
         <div className={body}>
           <p>
             Arena votes are pairwise judgements by people and are the core research signal of this
-            project. Separately labeled, temporary LLM judgments may be shown for comparison; they
-            do not count as human votes or affect human rankings. By voting you agree that:
+            project. By voting you agree that:
           </p>
           <ul className={list}>
             <li>

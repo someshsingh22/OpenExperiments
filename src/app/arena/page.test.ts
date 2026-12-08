@@ -637,7 +637,7 @@ describe("arena request and mutation guards", () => {
     await flush();
     expect(text()).toContain("Test A");
     expect(text()).not.toContain("Next matchup");
-    expect(text()).not.toContain("Human votes");
+    expect(text()).not.toContain("Bar excludes");
   });
 
   it("does not update state from requests completed after unmount", async () => {

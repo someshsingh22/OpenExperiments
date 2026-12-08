@@ -13,7 +13,6 @@ import type { Topic } from "./topics";
 import type { OsfCharacterization } from "./osf";
 import { STAR_BATCH_LIMIT } from "./star-batch";
 import type { ArenaFilters } from "./arena-pairing";
-import type { ArenaAlignment } from "./llm-alignment";
 
 const BASE = "";
 
@@ -289,53 +288,6 @@ export async function updateExperiment(
 }
 
 // Arena
-export function getArenaAlignment(options?: { signal?: AbortSignal }): Promise<{
-  data: ArenaAlignment;
-}> {
-  return fetchJSON("/api/arena/alignment", { ...options, cache: "no-store" });
-}
-
-export interface TemporaryLlmVotes {
-  campaignId: string;
-  expiresAt: number;
-  totalVotes: number;
-  votes: { family: string; label: string; model: string; vote: string }[];
-}
-
-export function getTemporaryLlmVotes(
-  matchupId: string,
-  options?: { signal?: AbortSignal },
-): Promise<{ data: TemporaryLlmVotes | null }> {
-  return fetchJSON(`/api/arena/llm?${new URLSearchParams({ matchupId })}`, {
-    ...options,
-    cache: "no-store",
-  });
-}
-
-export interface LlmVoteSummary {
-  active: boolean;
-  totalVotes: number;
-  hypotheses: Record<string, number>;
-  expiresAt: number | null;
-}
-
-let llmSummaryRequest: Promise<{ data: LlmVoteSummary }> | undefined;
-let llmSummaryFetchedAt = 0;
-
-// All hypothesis cards share one public count request, never one request per card.
-export function getLlmVoteSummary(): Promise<{ data: LlmVoteSummary }> {
-  if (!llmSummaryRequest || Date.now() - llmSummaryFetchedAt > 60_000) {
-    llmSummaryFetchedAt = Date.now();
-    llmSummaryRequest = fetchJSON<{ data: LlmVoteSummary }>("/api/arena/llm-summary").catch(
-      (error: unknown) => {
-        llmSummaryRequest = undefined;
-        throw error;
-      },
-    );
-  }
-  return llmSummaryRequest;
-}
-
 export async function getMatchup(params: ArenaFilters = {}): Promise<{
   data: {
     id: string;
@@ -343,7 +295,6 @@ export async function getMatchup(params: ArenaFilters = {}): Promise<{
     votesA: number;
     votesB: number;
     votesTie: number;
-    llmVoteCount?: number;
     hypothesisA: { id: string; statement: string; domain: string[]; arenaElo: number | null };
     hypothesisB: { id: string; statement: string; domain: string[]; arenaElo: number | null };
   } | null;
