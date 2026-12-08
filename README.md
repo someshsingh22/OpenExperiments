@@ -94,18 +94,9 @@ hypotheses (four opponents per idea, 24 LLM judgments per idea). The other 21
 hypotheses are completed and are not eligible for Arena voting. Models disagree
 on 114 of the 156 pairs.
 
-Collect or resume judgments through the local Copilot proxy, preserving its
-checkpoint directory outside the repository:
-
-```bash
-node scripts/llm-judges.mjs /absolute/path/to/judge-checkpoints
-node scripts/llm-judges.mjs /absolute/path/to/judge-checkpoints --summarize
-```
-
-The second command validates and exports existing checkpoints without model calls.
-Review the generated `summary.json` and `import.sql`, apply schema migrations,
-then import the SQL with Wrangler. No browser request calls an LLM or exposes a
-provider credential.
+Judgments are collected offline, outside this repository, and imported into
+the `arena_llm_*` tables; the app only uses them to prioritize sampled pairs.
+No browser request calls an LLM or exposes a provider credential.
 
 To hide the campaign immediately without losing its provenance:
 

@@ -86,6 +86,11 @@ sandbox and `--remote` only on production Zenodo, so sandbox DOIs never reach
 production D1. Snapshots credit the explicit authors as creators and name the
 agent in the notes; results are withheld until evaluation completes.
 
+LLM Arena judgments are collected offline, outside this repo, and imported into
+the `arena_llm_*` tables; the app only uses them to prioritize sampled pairs
+(`src/lib/llm-alignment.ts`). Do not add collection tooling or public LLM vote
+endpoints here.
+
 ## Topics & Personalization
 
 The `topics` array in `research-catalog.json` is the controlled interest
