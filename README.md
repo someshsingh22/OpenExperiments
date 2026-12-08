@@ -80,26 +80,19 @@ LLM judgments live exclusively in `arena_llm_campaigns`, `arena_llm_pairs` and
 Bradley–Terry ratings, wins or lifecycle state.
 
 Arena participants are blind to the campaign: the UI and the public matchup
-response never show LLM vote counts, model choices or alignment. Judged pairs
-are only prioritized when sampling matchups. The `/api/arena/alignment`,
-`/api/arena/llm` and `/api/arena/llm-summary` endpoints remain for offline
-analysis but are not called by the app.
-
-Alignment uses exact-choice agreement on comparisons shared by all six judges,
-with the same denominator for every model. Its threshold comes from the
-campaign; it is a participation milestone, not a statistically validated
-personality assessment. Ties for closest model are retained.
-Incomplete, expired, disabled or edited-statement comparisons are excluded.
+response never show LLM vote counts, model choices or alignment, and there are
+no public endpoints for LLM judgments. The data is retained in the
+`arena_llm_*` tables for offline research analysis via SQL (for example
+`npm run wrangler -- d1 execute openexperiments-db --remote --command=…`).
+The only runtime use is sampling: unvoted judged pairs from the active campaign
+are prioritized when choosing matchups. Incomplete, expired, disabled or
+edited-statement comparisons are excluded from that prioritization.
 The initial campaign expires January 8, 2027 (UTC).
 
 The initial population is 936 actual judgments across 156 pairs and 78 live
 hypotheses (four opponents per idea, 24 LLM judgments per idea). The other 21
 hypotheses are completed and are not eligible for Arena voting. Models disagree
-on 114 of the 156 pairs. The participation milestone is **12 shared pairwise
-votes**, chosen to keep the conference interaction short while sampling several
-choices; it does not establish a reliable psychological profile. Personal
-alignment is computed only for signed-in voters (including NeurIPS badge
-sessions); shared conference IP addresses are not used to infer it.
+on 114 of the 156 pairs.
 
 Collect or resume judgments through the local Copilot proxy, preserving its
 checkpoint directory outside the repository:

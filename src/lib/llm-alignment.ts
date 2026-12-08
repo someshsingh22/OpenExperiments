@@ -19,27 +19,6 @@ export interface LlmJudge {
   model: string;
   effort: string;
 }
-export interface LlmFamilyResult {
-  family: string;
-  label: string;
-  model: string;
-  matches: number;
-  compared: number;
-  agreement: number | null;
-}
-export interface ArenaAlignment {
-  active: boolean;
-  campaignId: string | null;
-  threshold: number;
-  comparedCount: number;
-  totalVotes: number;
-  remaining: number;
-  unlocked: boolean;
-  families: LlmFamilyResult[];
-  closest: string[];
-  expiresAt: number | null;
-  requiresSignIn?: boolean;
-}
 export interface JudgedPair {
   pairId: string;
   a: string;
@@ -54,7 +33,7 @@ export interface LlmCampaign {
   judges: LlmJudge[];
   pairs: JudgedPair[];
 }
-export interface HumanComparison {
+interface HumanComparison {
   a: string;
   b: string;
   vote: string;
@@ -88,10 +67,6 @@ function parseJudges(value: string): LlmJudge[] | null {
   } catch {
     return null;
   }
-}
-
-export function orientLlmChoice(vote: LlmChoice, reversed: boolean): LlmChoice {
-  return reversed && vote === "a" ? "b" : reversed && vote === "b" ? "a" : vote;
 }
 
 /** Recheck snapshots and live eligibility on every read, never from a cached pool. */
@@ -189,7 +164,7 @@ export async function loadLlmCampaign(
   };
 }
 
-export async function loadHumanComparisons(db: DB, userId: string): Promise<HumanComparison[]> {
+async function loadHumanComparisons(db: DB, userId: string): Promise<HumanComparison[]> {
   return db
     .select({
       a: arenaMatchups.hypothesisAId,
@@ -200,81 +175,6 @@ export async function loadHumanComparisons(db: DB, userId: string): Promise<Huma
     .innerJoin(arenaMatchups, eq(arenaMatchups.id, arenaVotes.matchupId))
     .where(eq(arenaVotes.userId, userId))
     .orderBy(desc(arenaVotes.createdAt), desc(arenaVotes.id));
-}
-
-export function buildAlignment(
-  campaign: LlmCampaign | null,
-  history: HumanComparison[],
-  requiresSignIn = false,
-): ArenaAlignment {
-  const threshold = campaign?.threshold ?? 12;
-  const base: ArenaAlignment = {
-    active: campaign !== null,
-    campaignId: campaign?.id ?? null,
-    threshold,
-    comparedCount: 0,
-    totalVotes: requiresSignIn ? 0 : history.length,
-    remaining: threshold,
-    unlocked: false,
-    families: [],
-    closest: [],
-    expiresAt: campaign?.expiresAt ?? null,
-    ...(requiresSignIn ? { requiresSignIn: true } : {}),
-  };
-  if (!campaign || requiresSignIn) return base;
-
-  // Latest vote wins for legacy duplicate matchup rows; each canonical pair
-  // counts once and every family uses exactly the same comparison denominator.
-  const canonical = new Map<string, LlmChoice>();
-  for (const comparison of history) {
-    const key = newPairId(comparison.a, comparison.b);
-    if (!canonical.has(key) && CHOICES.includes(comparison.vote)) {
-      canonical.set(
-        key,
-        orientLlmChoice(comparison.vote as LlmChoice, comparison.a > comparison.b),
-      );
-    }
-  }
-  const compared = campaign.pairs.filter((pair) => canonical.has(pair.pairId));
-  base.comparedCount = compared.length;
-  base.remaining = Math.max(0, threshold - compared.length);
-  base.unlocked = compared.length >= threshold;
-  if (!base.unlocked) return base;
-  base.families = campaign.judges.map((judge) => {
-    const matches = compared.filter((pair) =>
-      pair.votes.some(
-        (vote) => vote.family === judge.family && vote.vote === canonical.get(pair.pairId),
-      ),
-    ).length;
-    return {
-      family: judge.family,
-      label: judge.label,
-      model: judge.model,
-      matches,
-      compared: compared.length,
-      agreement: compared.length ? (100 * matches) / compared.length : null,
-    };
-  });
-  const highest = Math.max(...base.families.map((family) => family.matches));
-  base.closest = base.families
-    .filter((family) => family.matches === highest)
-    .map((family) => family.family);
-  return base;
-}
-
-/** Public counts include only current, complete pairs and never their outcomes. */
-export function summarizeLlmCampaign(campaign: LlmCampaign | null) {
-  const counts: Record<string, number> = {};
-  for (const pair of campaign?.pairs ?? []) {
-    counts[pair.a] = (counts[pair.a] ?? 0) + pair.votes.length;
-    counts[pair.b] = (counts[pair.b] ?? 0) + pair.votes.length;
-  }
-  return {
-    active: campaign !== null,
-    totalVotes: (campaign?.pairs.length ?? 0) * (campaign?.judges.length ?? 0),
-    hypotheses: counts,
-    expiresAt: campaign?.expiresAt ?? null,
-  };
 }
 
 export async function preferredLlmPairs(
