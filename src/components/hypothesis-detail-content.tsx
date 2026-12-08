@@ -531,6 +531,22 @@ export function HypothesisDetailContent({
                       </Link>
                     </div>
                   </div>
+                ) : completedExp ? (
+                  <div className="space-y-4 rounded-lg border border-stone-200 bg-white p-5">
+                    <h3 className="text-sm font-medium text-stone-600">Source-reported analysis</h3>
+                    <p className="text-sm text-stone-600">
+                      This analysis is complete, but a full structured result is not available.
+                    </p>
+                    {completedExp.methodology && (
+                      <ResearchPlanText text={completedExp.methodology} />
+                    )}
+                    <Link
+                      href={`/experiments/${completedExp.id}`}
+                      className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-stone-800 underline"
+                    >
+                      Detailed Procedures
+                    </Link>
+                  </div>
                 ) : (
                   <div className="rounded-lg border border-dashed border-stone-300 p-8 text-center">
                     <p className="text-sm text-stone-600">
