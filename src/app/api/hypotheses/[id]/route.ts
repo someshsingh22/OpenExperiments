@@ -7,7 +7,7 @@ import { eq, inArray } from "drizzle-orm";
 import { readHypothesisDetailChunks } from "@/lib/hypothesis-detail-chunks";
 import { enforceRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 import { rejectBearer } from "@/lib/agent";
-import { loadAuthorAccounts, publicAuthors } from "@/lib/authors";
+import { loadAuthorAccounts, publicAuthors, visibleHypothesisAuthors } from "@/lib/authors";
 
 export const GET = withTraffic(getHypothesis);
 
@@ -32,8 +32,10 @@ async function getHypothesis(request: Request, { params }: { params: Promise<{ i
     })(),
     db.select().from(comments).where(eq(comments.hypothesisId, id)),
   ]);
+  // Anonymity hides who submitted: no authors, no submitter id.
+  const hypothesisAuthors = visibleHypothesisAuthors(hypothesis);
   const authorAccounts = await loadAuthorAccounts(db, [
-    hypothesis.authors,
+    hypothesisAuthors,
     ...exps.map((e) => e.authors),
   ]);
   const results: Record<string, typeof experimentResults.$inferSelect> = {};
@@ -51,7 +53,7 @@ async function getHypothesis(request: Request, { params }: { params: Promise<{ i
 
   // Anonymous visibility. The body is served via a shared (public) edge cache,
   // so it MUST be viewer-independent: anonymous hypotheses always hide the
-  // author, regardless of who is asking. Special-casing the owner here would
+  // author and authors, regardless of who is asking. Special-casing the owner here would
   // let a cached owner response leak the author id to other viewers.
   const isAnon = hypothesis.isAnonymous === 1;
 
@@ -64,7 +66,7 @@ async function getHypothesis(request: Request, { params }: { params: Promise<{ i
         source: hypothesis.source,
         agentName: hypothesis.agentName,
         agentModel: hypothesis.agentModel,
-        authors: publicAuthors(hypothesis.authors, authorAccounts),
+        authors: publicAuthors(hypothesisAuthors, authorAccounts),
         domain: hypothesis.domains,
         problemStatement: hypothesis.problemStatement,
         status: hypothesis.status,

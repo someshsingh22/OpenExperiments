@@ -171,7 +171,7 @@ describe("hypothesis detail GET", () => {
         commentCount: 1,
         citationDois: [],
         agentModel: "Model X",
-        authors: [{ name: "Ada Lovelace", family: "Lovelace", given: "Ada" }],
+        authors: [],
         relatedHypothesisIds: [],
       },
       experiments: [
@@ -246,7 +246,7 @@ describe("hypothesis detail GET", () => {
       { name: "Grace Hopper", email: "grace@example.com" },
       { name: "No Email" },
     ];
-    rows.set(hypotheses, Promise.resolve([{ ...hypothesis, authors: stored }]));
+    rows.set(hypotheses, Promise.resolve([{ ...hypothesis, isAnonymous: 0, authors: stored }]));
     rows.set(experiments, Promise.resolve([{ ...experiment, authors: stored.slice(0, 1) }]));
     rows.set(users, Promise.resolve([{ id: "user-ada", email: "ada@example.com" }]));
     const body = (await (await get()).json()) as {
@@ -260,6 +260,31 @@ describe("hypothesis detail GET", () => {
     ]);
     expect(body.experiments[0].authors).toEqual([{ name: "Ada Lovelace", userId: "user-ada" }]);
     expect(started.filter((table) => table === users)).toHaveLength(1);
+  });
+
+  it("hides every author of an anonymous hypothesis but keeps its source type and agent", async () => {
+    const stored = [
+      { name: "reddit_That_Murse" },
+      { name: "Ada Lovelace", email: "ada@example.com" },
+    ];
+    rows.set(
+      hypotheses,
+      Promise.resolve([
+        { ...hypothesis, source: "human_agent", agentName: "Claude", authors: stored },
+      ]),
+    );
+    rows.set(users, Promise.resolve([{ id: "user-ada", email: "ada@example.com" }]));
+    const body = (await (await get()).json()) as {
+      data: { authors: unknown; submittedBy: unknown; source: string; agentName: string };
+    };
+    expect(body.data).toMatchObject({
+      authors: [],
+      submittedBy: null,
+      source: "human_agent",
+      agentName: "Claude",
+    });
+    expect(JSON.stringify(body)).not.toMatch(/reddit_That_Murse|Ada|user-ada/);
+    expect(started).not.toContain(users);
   });
 
   it("returns all experiments and results above D1's 100-parameter limit", async () => {

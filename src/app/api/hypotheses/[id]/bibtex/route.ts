@@ -6,6 +6,7 @@ import { eq } from "drizzle-orm";
 import { generateHypothesisBibtex } from "@/lib/citation";
 import type { Source } from "@/lib/types";
 import { getLatestDoiVersion } from "@/lib/hypothesis-doi";
+import { visibleHypothesisAuthors } from "@/lib/authors";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -42,7 +43,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       source: row.source as Source,
       agentName: row.agentName,
       agentModel: row.agentModel,
-      authors: row.authors,
+      authors: visibleHypothesisAuthors(row),
       isAnonymous,
       submittedAt: new Date(row.submittedAt * 1000).toISOString(),
       // Viewer-independent: this response is publicly cached.

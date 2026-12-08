@@ -7,7 +7,7 @@ import { HypothesisDetailContent } from "@/components/hypothesis-detail-content"
 import { cachedQuery } from "@/lib/edge-cache";
 import { getHypothesisDetailRow, getHypothesisSubmitterName } from "@/lib/hypothesis-detail-row";
 import { readHypothesisDetailChunks } from "@/lib/hypothesis-detail-chunks";
-import { loadAuthorAccounts, publicAuthors } from "@/lib/authors";
+import { loadAuthorAccounts, publicAuthors, visibleHypothesisAuthors } from "@/lib/authors";
 import type { Hypothesis, Experiment, Comment, Source } from "@/lib/types";
 import { notFound } from "next/navigation";
 
@@ -38,7 +38,11 @@ async function fetchHypothesisDetail(id: string) {
     ),
     getHypothesisSubmitterName(row.submittedBy, isAnon),
   ]);
-  const authorAccounts = await loadAuthorAccounts(db, [row.authors, ...exps.map((e) => e.authors)]);
+  const hypothesisAuthors = visibleHypothesisAuthors(row);
+  const authorAccounts = await loadAuthorAccounts(db, [
+    hypothesisAuthors,
+    ...exps.map((e) => e.authors),
+  ]);
   const results: Record<string, typeof experimentResults.$inferSelect> = {};
   for (const r of allResults) {
     results[r.experimentId] = r;
@@ -56,7 +60,7 @@ async function fetchHypothesisDetail(id: string) {
     source: row.source as Source,
     agentName: row.agentName ?? undefined,
     agentModel: row.agentModel ?? undefined,
-    authors: publicAuthors(row.authors, authorAccounts),
+    authors: publicAuthors(hypothesisAuthors, authorAccounts),
     constructs: row.constructs ?? undefined,
     domain: row.domains as string[],
     problemStatement: row.problemStatement,
@@ -165,7 +169,7 @@ export default async function HypothesisDetailPage({
   }
 
   // Arena voters judge ideas blind, so a live hypothesis opened from a matchup
-  // masks its authors and agent. Everywhere else they are public.
+  // masks its authors and agent. Elsewhere they are public unless anonymous.
   const blind = query?.from === "arena" && data.hypothesis.phase !== "completed";
 
   return (

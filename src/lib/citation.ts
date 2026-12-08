@@ -15,7 +15,7 @@ export interface HypothesisCitationInput {
   submittedAt: string;
   /** Display name of the submitting account; omit when unknown or anonymous. */
   submitterName?: string | null;
-  /** Explicit human authors. When present they are credited instead of the submitter. */
+  /** Explicit human authors, credited instead of the submitter. Ignored when anonymous. */
   authors?: Pick<CitationAuthor, "name" | "family" | "given">[] | null;
 }
 
@@ -105,7 +105,7 @@ export function creditName(credit: SnapshotCredit): string {
 export function citationAuthorNames(
   h: Pick<HypothesisCitationInput, "isAnonymous" | "submitterName" | "blind" | "authors">,
 ): string[] {
-  if (h.blind) return [];
+  if (h.blind || h.isAnonymous) return [];
   const explicit = (h.authors ?? []).map((a) => a.name.trim()).filter(Boolean);
   if (explicit.length) return explicit;
   const name = citationAuthorName(h);
@@ -134,9 +134,9 @@ function bibtexPerson(a: { name: string; family?: string | null; given?: string 
 
 function bibtexAuthor(h: HypothesisCitationInput): string {
   if (h.blind) return `{${CONTRIBUTOR_PLACEHOLDER}}`;
+  if (h.isAnonymous) return "{Anonymous}";
   const explicit = (h.authors ?? []).filter((a) => a.name.trim());
   if (explicit.length) return explicit.map(bibtexPerson).join(" and ");
-  if (h.isAnonymous) return "{Anonymous}";
   const name = citationAuthorName(h);
   if (!name) return `{${CONTRIBUTOR_PLACEHOLDER}}`;
   const escaped = escapeBibtex(name);

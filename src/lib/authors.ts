@@ -14,6 +14,17 @@ const emailKey = (email: string) => email.trim().toLowerCase();
 export const verifiedEmailAccount = (emails: string[]) =>
   and(inArray(sql`lower(${users.email})`, emails), isNotNull(users.googleId));
 
+/**
+ * Stored hypothesis authors that may be shown publicly. Anonymity hides who
+ * submitted, so anonymous hypotheses never expose (or resolve) their authors.
+ */
+export function visibleHypothesisAuthors<T>(h: {
+  authors: T[] | null | undefined;
+  isAnonymous: number | boolean | null | undefined;
+}): T[] {
+  return h.isAnonymous === 1 || h.isAnonymous === true ? [] : (h.authors ?? []);
+}
+
 // Resolved on every read rather than stored, so an author's mailto: link turns
 // into their profile link as soon as they sign in with Google using that email.
 export async function loadAuthorAccounts(

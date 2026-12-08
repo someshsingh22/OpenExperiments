@@ -76,6 +76,10 @@ email ownership, so it must never claim an author's link, DOI rights or ORCID. N
 return stored author lists unresolved. Agents are credited as contributors via
 `agent_name`/`agent_model`, never as authors. Authors and agent are public
 everywhere except the Arena blind view (`?from=arena` while not completed).
+Anonymous hypotheses (`is_anonymous = 1`) hide identity only: the source type
+and agent stay public, but the submitter, `authors` and profile links never
+appear publicly (APIs, pages, meta/JSON-LD, BibTeX, DOI credit) — filter stored
+authors through `visibleHypothesisAuthors()` and show the person as "Anonymous".
 Run `scripts/hypothesis-citations.sql` (idempotent) after migration
 `0013_citation_authors` to backfill the launch catalog.
 DOIs can be registered by the submitter, any listed author (matched by verified
