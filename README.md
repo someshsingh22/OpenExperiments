@@ -50,6 +50,7 @@ A platform for hypothesis generation, crowdsourced ranking, and empirical testin
 ├── mcp-worker/                   # Remote MCP connector (Cloudflare Worker, OAuth)
 ├── scripts/seed.sql              # Real CMV + ICLR catalog (no mock research results)
 ├── scripts/catalog.sql           # Idempotent existing-database catalog update
+├── scripts/hypotheses.sql        # Hypothesis catalog snapshot (export-hypotheses.mjs)
 ├── scripts/seed-demo.sql         # Optional mock fixtures for disposable demo DBs
 ├── wrangler.toml                 # Cloudflare config
 └── next.config.ts                # Next.js config
@@ -201,6 +202,18 @@ Get Google OAuth credentials at [console.cloud.google.com](https://console.cloud
 ```bash
 npm run wrangler -- d1 migrations apply openexperiments-db --local
 npm run wrangler -- d1 execute openexperiments-db --local --file=scripts/seed.sql
+npm run wrangler -- d1 execute openexperiments-db --local --file=scripts/hypotheses.sql
+```
+
+`scripts/hypotheses.sql` is the snapshot of the production hypothesis catalog: current
+wording and attribution, linked experiments/versions/results, placeholder `reddit_*`
+submitters (no email) and problem statements/topics not yet in `research-catalog.json`.
+It is idempotent: re-running refreshes wording/attribution but never touches arena
+stats, comment counts, real accounts, experiment history or results. After curating
+hypotheses in production, refresh it (read-only SELECTs) and commit the diff:
+
+```bash
+node scripts/export-hypotheses.mjs            # --local [--persist-to=DIR] reads a local D1
 ```
 
 ### 4. Start the dev server
@@ -241,7 +254,8 @@ not `127.0.0.1`, as the browser origin: Next development requests use the former
 and arena voting rejects mismatched origins.
 
 The generated SQL and source snapshot stay in gitignored `.wrangler/launch-review`.
-They are **local review material, not a production seed**: CMV registrations are
+They are **local review material, not a production seed** (and carry the original OSF
+wording; `scripts/hypotheses.sql` holds the current catalog): CMV registrations are
 listed as private/embargoed in the ledger and cannot currently be verified publicly;
 `study-26` is also listed in the pending section and its `26mah` link returns 404.
 Resolve that entry and publication permission before public launch. The public ICLR
@@ -416,6 +430,7 @@ npm run wrangler -- d1 create openexperiments-db
 ```bash
 npm run wrangler -- d1 migrations apply openexperiments-db --remote
 npm run wrangler -- d1 execute openexperiments-db --remote --file=scripts/seed.sql
+npm run wrangler -- d1 execute openexperiments-db --remote --file=scripts/hypotheses.sql
 ```
 
 **3. Create Pages project and set secrets**
