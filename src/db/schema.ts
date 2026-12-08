@@ -421,6 +421,8 @@ export const arenaVotes = sqliteTable(
   (table) => [
     index("idx_arena_votes_matchup_id").on(table.matchupId),
     index("idx_arena_votes_user_id").on(table.userId),
+    // Trending in Explore counts votes over a recent window.
+    index("idx_arena_votes_created_at").on(table.createdAt),
     uniqueIndex("idx_arena_votes_ip_matchup").on(table.matchupId, table.voterIpHash),
     // Enforce one vote per authenticated user per matchup at the DB level.
     // Partial (user_id IS NOT NULL) so anonymous rows — deduped by the IP

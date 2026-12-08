@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import { getRequestContext } from "@cloudflare/next-on-pages";
+import { exploreDataKey } from "@/lib/feed-blend";
 
 /**
  * Minimal typed view of Cloudflare's `caches.default`. The Web `CacheStorage`
@@ -155,7 +156,7 @@ export async function invalidateCached(key: string): Promise<void> {
 export async function invalidateHypothesisCaches(id?: string): Promise<void> {
   await Promise.all([
     invalidateCached("home:data"),
-    invalidateCached("explore:data"),
+    invalidateCached(exploreDataKey()),
     invalidateCached("sitemap:hyps"),
     ...(id === undefined ? [] : [invalidateCached(`hypothesis:${id}`)]),
   ]);
@@ -165,7 +166,7 @@ export async function invalidateExperimentCaches(hypothesisId: string): Promise<
   await Promise.all([
     invalidateCached("experiments:list"),
     invalidateCached(`hypothesis:${hypothesisId}`),
-    invalidateCached("explore:data"),
+    invalidateCached(exploreDataKey()),
     invalidateCached("datasets:list"),
   ]);
 }

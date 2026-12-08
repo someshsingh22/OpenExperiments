@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestD1, seedHypothesis, type TestD1 } from "@/test-d1";
 import { newPairId } from "@/lib/arena-pairing";
 import { REFIT_KEY } from "@/lib/arena-ranking";
+import { exploreDataKey } from "@/lib/feed-blend";
 
 const mocks = vi.hoisted(() => ({
   getDB: vi.fn(),
@@ -323,7 +324,7 @@ describe("arena vote rating refits", () => {
     expect(a.arena_elo).toBeGreaterThan(1000);
     expect(a.arena_elo + b.arena_elo).toBeCloseTo(2000, -1);
     expect(mocks.invalidateCached.mock.calls.map(([key]) => key).sort()).toEqual([
-      "explore:data",
+      exploreDataKey(),
       "home:data",
       "hypothesis:h-a",
       "hypothesis:h-b",

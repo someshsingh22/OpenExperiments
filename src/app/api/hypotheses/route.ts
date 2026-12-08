@@ -5,6 +5,8 @@ import { withTraffic } from "@/lib/analytics/with-traffic";
 import { hypotheses, problemStatements } from "@/db/schema";
 import { eq, and, desc, gt, sql, inArray } from "drizzle-orm";
 import { validateHypothesis } from "@/lib/validation";
+import { blendFeed, hourBucket, secondsLeftInHour } from "@/lib/feed-blend";
+import { loadFeedCandidates } from "@/lib/feed-data";
 import { invalidateHypothesisCaches } from "@/lib/edge-cache";
 import { enforceRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 import {
@@ -26,6 +28,12 @@ import {
 export const GET = withTraffic(getHypotheses);
 
 const PUBLIC_CACHE = "public, max-age=60, s-maxage=300";
+
+// The blend reshuffles every hour, so shared copies must not outlive it.
+function hourlyCache(now: number): string {
+  const left = secondsLeftInHour(now);
+  return `public, max-age=${Math.min(60, left)}, s-maxage=${Math.min(300, left)}`;
+}
 
 async function getHypotheses(request: Request) {
   const url = new URL(request.url);
@@ -79,6 +87,35 @@ async function getHypotheses(request: Request) {
 
   const filters = listConditions(db, url.searchParams);
   const where = viewerId ? and(eq(hypotheses.submittedBy, viewerId), filters) : filters;
+
+  if (sort === "recommended") {
+    // Viewer-independent blend (trending + seeded random); personal interests
+    // only enter through the private /api/hypotheses/for-you feed.
+    const now = Math.floor(Date.now() / 1000);
+    const { candidates, total } = await loadFeedCandidates(db, where, now);
+    const ids = blendFeed(candidates, { seed: `${hourBucket(now)}` })
+      .slice(offset, offset + limit)
+      .map((entry) => entry.id);
+    const [rows, counts] = await Promise.all([
+      ids.length > 0
+        ? db.select().from(hypotheses).where(inArray(hypotheses.id, ids))
+        : Promise.resolve([]),
+      loadListCounts(db, ids),
+    ]);
+    const rowById = new Map(rows.map((row) => [row.id, row]));
+    return Response.json(
+      {
+        data: ids.flatMap((id) => {
+          const row = rowById.get(id);
+          return row
+            ? [serializeListHypothesis(row, counts.commentCounts, counts.experimentCounts)]
+            : [];
+        }),
+        total,
+      },
+      { headers: { "Cache-Control": mine ? "private, no-store" : hourlyCache(now) } },
+    );
+  }
 
   let orderBy;
   switch (sort) {

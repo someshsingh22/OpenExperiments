@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { exploreDataKey } from "./feed-blend";
 
 const mocks = vi.hoisted(() => ({
   headers: vi.fn(),
@@ -334,22 +335,22 @@ describe("public edge query cache", () => {
     {
       operation: "hypothesis update",
       invalidate: () => api.invalidateHypothesisCaches("h-1"),
-      keys: ["home:data", "explore:data", "sitemap:hyps", "hypothesis:h-1"],
+      keys: ["home:data", exploreDataKey(), "sitemap:hyps", "hypothesis:h-1"],
     },
     {
       operation: "hypothesis creation",
       invalidate: () => api.invalidateHypothesisCaches(),
-      keys: ["home:data", "explore:data", "sitemap:hyps"],
+      keys: ["home:data", exploreDataKey(), "sitemap:hyps"],
     },
     {
       operation: "experiment update",
       invalidate: () => api.invalidateExperimentCaches("h-1"),
-      keys: ["experiments:list", "hypothesis:h-1", "explore:data", "datasets:list"],
+      keys: ["experiments:list", "hypothesis:h-1", exploreDataKey(), "datasets:list"],
     },
   ])("invalidates exactly the public dependencies for $operation", async ({ invalidate, keys }) => {
     const allKeys = [
       "home:data",
-      "explore:data",
+      exploreDataKey(),
       "sitemap:hyps",
       "hypothesis:h-1",
       "hypothesis:h-2",
