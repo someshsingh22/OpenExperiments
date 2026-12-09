@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
-import { Star, Share2, Copy, Twitter, Linkedin, Brain, Cpu, Check } from "lucide-react";
+import { Star, Share2, Copy, Twitter, Linkedin, Brain, Cpu, Check, X } from "lucide-react";
 import {
   getArenaRankings,
   getMatchup,
@@ -15,11 +15,13 @@ import { useAuth } from "@/components/auth-provider";
 import { DomainTag } from "@/components/domain-tag";
 import type { Domain } from "@/lib/types";
 import { agentLabel } from "@/lib/format";
+import { ArenaAlignmentReward } from "@/components/arena-llm";
 
 type ArenaHypothesis = {
   id: string;
   statement: string;
   domain: string[];
+  problemStatement?: string;
   source?: string;
   agentName?: string | null;
 };
@@ -110,6 +112,53 @@ function writeArenaView(view: ArenaView | null) {
   } catch {
     // Storage may be full or disabled; restoring is best-effort.
   }
+}
+
+const PITCH_EVERY = 4;
+const PITCH_DISMISSED_KEY = "arena:pitch-dismissed:v1";
+
+/** Link to the quick form, prefilled with the question and domains the voter just judged. */
+function quickSubmitHref(matchup: ArenaMatchup, from: string) {
+  const params = new URLSearchParams({ from });
+  const ps = matchup.hypothesisA?.problemStatement ?? matchup.hypothesisB?.problemStatement;
+  if (ps) params.set("question", ps);
+  const shared = (matchup.hypothesisA?.domain ?? []).filter((d) =>
+    (matchup.hypothesisB?.domain ?? []).includes(d),
+  );
+  const domains = shared.length > 0 ? shared : (matchup.hypothesisA?.domain ?? []);
+  if (domains.length > 0) params.set("domains", domains.join(","));
+  return `/submit/quick?${params.toString()}`;
+}
+
+function PitchPrompt({ href, onDismiss }: { href: string; onDismiss: () => void }) {
+  return (
+    <div className="flex flex-col gap-3 rounded-lg border border-stone-300 bg-stone-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <p className="font-serif text-lg text-stone-900">
+          Neither convinced you? What would you test instead?
+        </p>
+        <p className="mt-0.5 text-sm text-stone-600">
+          One sentence on the same question. It joins these matchups.
+        </p>
+      </div>
+      <div className="flex shrink-0 items-center gap-1">
+        <Link
+          href={href}
+          className="inline-flex min-h-11 items-center rounded-md bg-stone-900 px-4 text-sm font-medium text-white hover:bg-stone-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+        >
+          Pitch your idea
+        </Link>
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label="Dismiss prompt"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-md text-stone-600 hover:bg-stone-100 hover:text-stone-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+        >
+          <X aria-hidden="true" className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+  );
 }
 
 function ArenaCard({
@@ -222,6 +271,10 @@ function ArenaCard({
 
 export default function ArenaPage() {
   const { user, setShowAuthModal } = useAuth();
+  const [alignmentRevision, setAlignmentRevision] = useState(0);
+  const [sessionVotes, setSessionVotes] = useState(0);
+  const [pitchDismissed, setPitchDismissed] = useState(false);
+  const [lastVoteNeither, setLastVoteNeither] = useState(false);
   const [matchup, setMatchup] = useState<ArenaMatchup | null>(null);
   const [viewRestored, setViewRestored] = useState(false);
   const [hasVoted, setHasVoted] = useState(false);
@@ -362,6 +415,23 @@ export default function ArenaPage() {
       if (isCurrent()) setRankingsRefreshing(false);
     }
   }, []);
+
+  useEffect(() => {
+    try {
+      setPitchDismissed(arenaStorage()?.getItem(PITCH_DISMISSED_KEY) === "1");
+    } catch {
+      // Best-effort; the prompt simply shows again.
+    }
+  }, []);
+
+  const dismissPitch = () => {
+    setPitchDismissed(true);
+    try {
+      arenaStorage()?.setItem(PITCH_DISMISSED_KEY, "1");
+    } catch {
+      // Best-effort.
+    }
+  };
 
   useEffect(() => {
     const saved = readArenaView();
@@ -570,6 +640,9 @@ export default function ArenaPage() {
         prev?.id === matchupId ? { ...prev, ...res.data, id: matchupId } : prev,
       );
       setHasVoted(true);
+      setSessionVotes((count) => count + 1);
+      setLastVoteNeither(vote === "both_weak");
+      setAlignmentRevision((value) => value + 1);
       void refreshRankings();
     } catch (err) {
       if (!isCurrent()) return;
@@ -579,6 +652,7 @@ export default function ArenaPage() {
       if (err instanceof Error && err.message.includes("Already voted")) {
         voted.current = true;
         setHasVoted(true);
+        setAlignmentRevision((value) => value + 1);
       }
     } finally {
       if (isCurrent()) {
@@ -615,6 +689,8 @@ export default function ArenaPage() {
           Source and scores are hidden to prevent bias.
         </p>
       </div>
+
+      <ArenaAlignmentReward refreshKey={alignmentRevision} />
 
       <fieldset aria-describedby="arena-domain-help" className="mb-6">
         <legend className="mb-3 text-sm font-medium text-stone-700">Choose domains</legend>
@@ -853,6 +929,14 @@ export default function ArenaPage() {
                 <p className="text-xs text-stone-600">
                   A · Both equally · B. Bar excludes “Neither” votes.
                 </p>
+
+                {!pitchDismissed &&
+                  (lastVoteNeither || (sessionVotes > 0 && sessionVotes % PITCH_EVERY === 0)) && (
+                    <PitchPrompt
+                      href={quickSubmitHref(matchup, "arena")}
+                      onDismiss={dismissPitch}
+                    />
+                  )}
 
                 <div className="flex justify-center">
                   <button

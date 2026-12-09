@@ -4,6 +4,18 @@ export const KIOSK_SESSION_SECONDS = 30 * 60;
 export const PHONE_SESSION_SECONDS = 7 * 24 * 60 * 60;
 export const HANDOFF_SECONDS = 5 * 60;
 
+/** Fast-track promos (home strip, nav link, Arena banner) disappear after this instant. */
+export const FAST_TRACK_ENDS_AT = Date.UTC(2027, 0, 8);
+export const FAST_TRACK_PATH = "/poster";
+export const FAST_TRACK_HEADLINE =
+  "Do your research instincts think like Claude, GPT, or Gemini? Find out in 12 votes.";
+export const FAST_TRACK_SUBLINE =
+  "Pick the hypothesis you'd rather see tested. After 12 votes, see which of Claude, GPT, Gemini, Grok, Kimi and MAI agrees with you most. Then pitch your own idea.";
+
+export function fastTrackActive(now: number = Date.now()): boolean {
+  return now < FAST_TRACK_ENDS_AT;
+}
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function normalizeEmail(email: string): string {

@@ -97,9 +97,14 @@ production D1. Snapshots credit the explicit authors as creators and name the
 agent in the notes; results are withheld until evaluation completes.
 
 LLM Arena judgments are collected offline, outside this repo, and imported into
-the `arena_llm_*` tables; the app only uses them to prioritize sampled pairs
-(`src/lib/llm-alignment.ts`). Do not add collection tooling or public LLM vote
-endpoints here.
+the `arena_llm_*` tables; the app uses them to prioritize sampled pairs and for
+the private per-voter aggregate result after 12 shared votes
+(`src/lib/llm-alignment.ts`, `GET /api/arena/alignment`). Do not add collection
+tooling, per-matchup model choices or public LLM vote endpoints here.
+
+The NeurIPS fast track (`/poster`, `/neurips` redirect, home strip, navbar link,
+signed-out Arena banner, `/submit/quick`) is gated by `FAST_TRACK_ENDS_AT` in
+`src/lib/event.ts`.
 
 ## Topics & Personalization
 

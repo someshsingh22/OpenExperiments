@@ -31,17 +31,17 @@ export function EventBanner() {
   return (
     <div className="sticky top-0 z-40 border-b border-amber-200 bg-amber-50 text-sm text-amber-950">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2">
-        <span className="font-medium">NeurIPS poster session</span>
+        <span className="font-medium">NeurIPS fast track</span>
         <span className="truncate text-amber-900">{user?.name}</span>
         <nav className="ml-auto flex items-center gap-3">
           <Link href="/arena" className="underline-offset-4 hover:underline">
             Vote
           </Link>
-          <Link href="/submit" className="underline-offset-4 hover:underline">
-            Submit an idea
+          <Link href="/submit/quick" className="underline-offset-4 hover:underline">
+            Pitch an idea
           </Link>
           <Link href="/poster" className="underline-offset-4 hover:underline">
-            Poster home
+            Fast track home
           </Link>
           <button
             type="button"

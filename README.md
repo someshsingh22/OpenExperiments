@@ -80,9 +80,12 @@ LLM judgments live exclusively in `arena_llm_campaigns`, `arena_llm_pairs` and
 `arena_llm_votes`. They never increment `arena_votes`, human matchup counters,
 Bradley–Terry ratings, wins or lifecycle state.
 
-Arena participants are blind to the campaign: the UI and the public matchup
-response never show LLM vote counts, model choices or alignment, and there are
-no public endpoints for LLM judgments. The data is retained in the
+Voting stays blind to the campaign: the UI and the public matchup response never
+show LLM vote counts or per-matchup model choices, and there are no public
+endpoints for LLM judgments. After a signed-in or badge participant has voted on
+the campaign threshold (12) of judged pairs, the private `GET /api/arena/alignment`
+returns only their aggregate agreement with each model family (the NeurIPS fast
+track result in the Arena). Anonymous voters never receive a result. The data is retained in the
 `arena_llm_*` tables for offline research analysis via SQL (for example
 `npm run wrangler -- d1 execute openexperiments-db --remote --command=…`).
 The only runtime use is sampling: unvoted judged pairs from the active campaign

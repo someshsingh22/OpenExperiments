@@ -118,7 +118,10 @@ export function validateConstructs(value: unknown, errors: FieldError[]): Hypoth
   };
 }
 
-/** `agent` = token submission: needs problemStatementId + constructs, stricter citations. */
+/**
+ * `agent` = token submission: needs problemStatementId + constructs, stricter citations.
+ * `body.quick` (human only) makes the rationale optional.
+ */
 export function validateHypothesis(
   body: Record<string, unknown>,
   agent = false,
@@ -155,8 +158,11 @@ export function validateHypothesis(
     if (e) errors.push(e);
   }
 
-  if (!rationale) errors.push({ field: "rationale", message: "Please provide your rationale" });
-  else {
+  // Quick (one-sentence) submissions from the NeurIPS fast track may omit the rationale.
+  const quick = !agent && body.quick === true;
+  if (!rationale) {
+    if (!quick) errors.push({ field: "rationale", message: "Please provide your rationale" });
+  } else {
     const e = between(rationale, 10, 5000, "rationale", "Rationale");
     if (e) errors.push(e);
   }

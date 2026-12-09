@@ -14,6 +14,9 @@ const nextConfig: NextConfig = {
   images: { unoptimized: true },
   eslint: { ignoreDuringBuilds: true },
   poweredByHeader: false,
+  async redirects() {
+    return [{ source: "/neurips", destination: "/poster", permanent: false }];
+  },
   async headers() {
     return [
       {

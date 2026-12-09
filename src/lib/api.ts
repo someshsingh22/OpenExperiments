@@ -13,6 +13,7 @@ import type { Topic } from "./topics";
 import type { OsfCharacterization } from "./osf";
 import { STAR_BATCH_LIMIT } from "./star-batch";
 import type { ArenaFilters } from "./arena-pairing";
+import type { ArenaAlignment } from "./llm-alignment";
 
 const BASE = "";
 
@@ -83,6 +84,8 @@ export async function submitHypothesis(data: {
   agentName?: string;
   citationDois?: string[];
   isAnonymous?: boolean;
+  /** Fast-track one-sentence form: the rationale may be empty. */
+  quick?: boolean;
 }): Promise<{ data: { id: string } }> {
   const res = await fetch(`${BASE}/api/hypotheses`, {
     method: "POST",
@@ -288,6 +291,12 @@ export async function updateExperiment(
 }
 
 // Arena
+export function getArenaAlignment(options?: { signal?: AbortSignal }): Promise<{
+  data: ArenaAlignment;
+}> {
+  return fetchJSON("/api/arena/alignment", { ...options, cache: "no-store" });
+}
+
 export async function getMatchup(params: ArenaFilters = {}): Promise<{
   data: {
     id: string;

@@ -2,11 +2,16 @@
 
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import jsQR from "jsqr";
 import QRCode from "qrcode";
 import { useAuth } from "@/components/auth-provider";
-import { parseBadgeQr, suggestAffiliation } from "@/lib/event";
+import {
+  FAST_TRACK_HEADLINE,
+  FAST_TRACK_SUBLINE,
+  parseBadgeQr,
+  suggestAffiliation,
+} from "@/lib/event";
 import { clearDrafts, finishEventSession, isKiosk, setKiosk } from "@/lib/event-client";
 
 type Step = "welcome" | "scan" | "confirm" | "handoff";
@@ -220,7 +225,7 @@ function ConfirmForm({
         <span className="text-stone-700">Email me about OpenExperiments after NeurIPS.</span>
       </label>
       <p className="text-sm text-stone-700">
-        Continue saves this email and affiliation to OpenExperiments for this poster session. You
+        Continue saves this email and affiliation to OpenExperiments for the NeurIPS fast track. You
         can vote and submit ideas right away. Ideas you submit show your email as the author unless
         you choose to post anonymously. This is not a full account; you can claim your contributions
         later with Google sign-in.
@@ -267,6 +272,7 @@ function Handoff({ url, expiresIn }: { url: string; expiresIn: number }) {
 
 function PosterInner() {
   const params = useSearchParams();
+  const router = useRouter();
   const { user, loading, refresh } = useAuth();
   const [kiosk, setKioskState] = useState(false);
   const [step, setStep] = useState<Step>("welcome");
@@ -306,13 +312,15 @@ function PosterInner() {
   if (user && step !== "confirm") {
     return (
       <div className="space-y-4">
-        <h1 className="text-3xl font-semibold">You&apos;re in.</h1>
-        <p className="text-stone-700">Which hypothesis would you test first?</p>
+        <h1 className="font-serif text-3xl font-medium text-stone-900">You&apos;re in.</h1>
+        <p className="text-stone-700">
+          Vote on 12 matchups to see whether you think like Claude, GPT, or Gemini.
+        </p>
         <Link href="/arena" className={primary}>
-          Vote in the Arena
+          Start voting
         </Link>
-        <Link href="/submit" className={secondary}>
-          Submit an idea
+        <Link href="/submit/quick" className={secondary}>
+          Pitch your own idea
         </Link>
         {user.kind === "event" && kiosk && (
           <button type="button" className={secondary} onClick={startHandoff}>
@@ -344,7 +352,9 @@ function PosterInner() {
         onDone={async () => {
           setBadge(null);
           await refresh();
-          setStep("welcome");
+          // Phones go straight to voting; kiosks stay here to offer the phone handoff.
+          if (kiosk) setStep("welcome");
+          else router.push("/arena");
         }}
       />
     );
@@ -352,26 +362,38 @@ function PosterInner() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-3xl font-semibold">OpenExperiments at NeurIPS</h1>
-      <p className="text-stone-700">
-        Vote on which behavioural hypotheses deserve testing, or submit your own.
-      </p>
+      <h1 className="font-serif text-3xl leading-[1.15] font-medium text-balance text-stone-900 sm:text-4xl">
+        {FAST_TRACK_HEADLINE}
+      </h1>
+      <p className="pb-2 text-stone-700">{FAST_TRACK_SUBLINE}</p>
       {params.get("handoff") === "expired" && (
         <p role="alert" className="rounded-lg bg-amber-50 p-3 text-amber-950">
           That handoff code has expired or was already used. Scan your badge again.
         </p>
       )}
       <button type="button" className={primary} onClick={() => setStep("scan")}>
-        Use my NeurIPS badge
+        Start: scan your badge
       </button>
       {!kiosk && (
         <>
-          <a href="/api/auth/google?returnTo=%2Fposter" className={secondary}>
+          <a href="/api/auth/google?returnTo=%2Farena" className={secondary}>
             Continue with Google
           </a>
-          <Link href="/arena" className="block text-center text-stone-700 underline">
-            Just vote, no sign-up
+          <Link
+            href="/arena"
+            className="flex min-h-11 items-center justify-center text-center text-stone-700 underline underline-offset-4"
+          >
+            Just vote, no sign-up (no result at the end)
           </Link>
+          <p className="border-t border-stone-200 pt-4 text-center text-stone-700">
+            Already have an idea?{" "}
+            <Link
+              href="/submit/quick"
+              className="font-medium text-stone-900 underline underline-offset-4"
+            >
+              Submit it in 1 minute
+            </Link>
+          </p>
         </>
       )}
       {kiosk && posterUrlSvg && (

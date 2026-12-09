@@ -87,6 +87,7 @@ export async function GET(request: Request) {
         id: hypotheses.id,
         statement: hypotheses.statement,
         domain: hypotheses.domains,
+        problemStatement: hypotheses.problemStatement,
         arenaElo: hypotheses.arenaElo,
         source: hypotheses.source,
         agentName: hypotheses.agentName,

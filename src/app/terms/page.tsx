@@ -81,6 +81,11 @@ export default function TermsPage() {
               systems evaluate scientific ideas.
             </li>
             <li>
+              During the temporary NeurIPS fast track, signed-in participants may privately see how
+              often their votes agree with separately stored AI model judgments. These judgments are
+              never counted as votes or used in rankings.
+            </li>
+            <li>
               We may publish datasets containing votes, the hypotheses compared, timestamps, and
               coarse metadata (for example, whether a vote was cast by a signed-in user or an
               anonymous visitor).

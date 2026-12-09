@@ -10,7 +10,13 @@ import {
   hypotheses,
 } from "@/db/schema";
 import { newPairId } from "@/lib/arena-pairing";
-import { loadLlmCampaign, preferredLlmPairs, type LlmChoice, type LlmJudge } from "./llm-alignment";
+import {
+  buildAlignment,
+  loadLlmCampaign,
+  preferredLlmPairs,
+  type LlmChoice,
+  type LlmJudge,
+} from "./llm-alignment";
 
 const mocks = vi.hoisted(() => ({ getDB: vi.fn(), getSession: vi.fn() }));
 vi.mock("@/db", () => ({ getDB: mocks.getDB }));
@@ -25,6 +31,7 @@ vi.mock("@cloudflare/next-on-pages", () => ({
   },
 }));
 
+import { GET as alignment } from "@/app/api/arena/alignment/route";
 import { GET as matchup } from "@/app/api/arena/matchup/route";
 import { POST as humanVote } from "@/app/api/arena/vote/route";
 
@@ -185,6 +192,93 @@ describe("temporary LLM campaign validity and isolation", () => {
     await d1.db.delete(hypotheses).where(eq(hypotheses.id, "h-a"));
     expect((await loadLlmCampaign(d1.db))?.pairs).toEqual([]);
     expect(d1.rows("SELECT * FROM arena_llm_votes")).toEqual([]);
+  });
+});
+
+describe("personal alignment after the shared-vote threshold", () => {
+  it("includes the badge participant's own votes without requiring another sign-in", async () => {
+    mocks.getSession.mockImplementation(
+      async (_request: Request, options?: { allowEvent?: boolean }) =>
+        options?.allowEvent ? { id: "u-1", kind: "event" } : null,
+    );
+    await saveHuman();
+
+    const response = await alignment(request("alignment"));
+    expect(await response.json()).toMatchObject({
+      data: { comparedCount: 1, remaining: 1 },
+    });
+  });
+
+  it("hides family aggregates until distinct eligible comparisons reach the threshold", async () => {
+    const campaign = await loadLlmCampaign(d1.db);
+    const result = buildAlignment(campaign, [
+      { a: "h-b", b: "h-a", vote: "b" },
+      { a: "h-a", b: "h-b", vote: "b" },
+      { a: "h-a", b: "h-c", vote: "a" },
+    ]);
+    expect(result).toMatchObject({
+      comparedCount: 1,
+      totalVotes: 3,
+      remaining: 1,
+      unlocked: false,
+      families: [],
+      closest: [],
+    });
+  });
+
+  it("normalizes legacy row orientation, scores exact 4-way equality, and retains all closest ties", async () => {
+    await seedPair("h-c", "h-d", ["tie", "tie", "tie", "tie", "tie", "tie"]);
+    const result = buildAlignment(await loadLlmCampaign(d1.db), [
+      { a: "h-b", b: "h-a", vote: "b" },
+      { a: "h-c", b: "h-d", vote: "tie" },
+    ]);
+    expect(result).toMatchObject({ comparedCount: 2, remaining: 0, unlocked: true });
+    expect(result.closest).toEqual(["claude", "gpt", "mai"]);
+    expect(
+      result.families.map((family) => [family.matches, family.compared, family.agreement]),
+    ).toEqual([
+      [2, 2, 100],
+      [1, 2, 50],
+      [1, 2, 50],
+      [1, 2, 50],
+      [2, 2, 100],
+      [2, 2, 100],
+    ]);
+  });
+
+  it("includes every family in a tied zero-agreement result, not a fabricated winner", async () => {
+    await d1.db.update(arenaLlmCampaigns).set({ threshold: 1 });
+    await d1.db.update(arenaLlmVotes).set({ vote: "both_weak" });
+    const result = buildAlignment(await loadLlmCampaign(d1.db), [
+      { a: "h-a", b: "h-b", vote: "tie" },
+    ]);
+    expect(result.closest).toEqual(judges.map((judge) => judge.family));
+    expect(result.families.every((family) => family.agreement === 0)).toBe(true);
+  });
+
+  it("never uses shared-IP anonymous votes as a personal identity", async () => {
+    await saveHuman();
+    mocks.getSession.mockResolvedValue(null);
+    const response = await alignment(request("alignment?userId=u-1"));
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(await response.json()).toMatchObject({
+      data: {
+        requiresSignIn: true,
+        comparedCount: 0,
+        totalVotes: 0,
+        unlocked: false,
+        families: [],
+      },
+    });
+  });
+
+  it("derives account identity server-side and never leaks on account switching", async () => {
+    await saveHuman();
+    const first = await alignment(request("alignment"));
+    expect(await first.json()).toMatchObject({ data: { comparedCount: 1, totalVotes: 1 } });
+    mocks.getSession.mockResolvedValue({ id: "u-2" });
+    const second = await alignment(request("alignment?userId=u-1"));
+    expect(await second.json()).toMatchObject({ data: { comparedCount: 0, totalVotes: 0 } });
   });
 });
 
