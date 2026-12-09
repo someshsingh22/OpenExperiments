@@ -291,7 +291,7 @@ describe("arena request and mutation guards", () => {
     expect(text()).toContain("No matchups available.");
     expect(text()).toContain("No pairs of live hypotheses");
     expect(text()).not.toContain("Could not load matchup");
-    await button("All domains")();
+    await button("All")();
     await flush();
     expect(api.getMatchup).toHaveBeenLastCalledWith({ domains: [] });
     expect(domainCard("Memorability")["aria-pressed"]).toBe(false);

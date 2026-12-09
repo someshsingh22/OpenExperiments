@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
-import { Star, Share2, Copy, Twitter, Linkedin, Brain, Cpu, Check } from "lucide-react";
+import { Star, Share2, Copy, Twitter, Linkedin, Brain, Cpu } from "lucide-react";
 import {
   getArenaRankings,
   getMatchup,
@@ -608,7 +608,7 @@ export default function ArenaPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-      <div className="mb-8">
+      <div className="mb-6">
         <h1 className="type-heading text-stone-800">Which idea would you rather see tested?</h1>
         <p className="mt-1 max-w-prose text-sm text-stone-600">
           Assume neither has been tested yet. Read both hypotheses and their rationale, then vote.
@@ -616,71 +616,8 @@ export default function ArenaPage() {
         </p>
       </div>
 
-      <fieldset aria-describedby="arena-domain-help" className="mb-6">
-        <legend className="mb-3 text-sm font-medium text-stone-700">Choose domains</legend>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {domains.map((domain) => {
-            const selected = selectedDomains.includes(domain);
-            return (
-              <button
-                key={domain}
-                type="button"
-                aria-pressed={selected}
-                disabled={voting}
-                onClick={() =>
-                  changeDomains(
-                    currentDomains.current.includes(domain)
-                      ? currentDomains.current.filter((entry) => entry !== domain)
-                      : [...currentDomains.current, domain],
-                  )
-                }
-                className={`flex min-h-16 items-center justify-between gap-2 rounded-lg border px-4 py-4 text-left text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:opacity-50 ${
-                  selected
-                    ? "border-indigo-600 bg-indigo-50 text-indigo-900"
-                    : "border-stone-200 bg-white text-stone-700 hover:border-stone-400 hover:bg-stone-50"
-                }`}
-              >
-                {domain.charAt(0).toUpperCase() + domain.slice(1)}
-                {selected && <Check aria-hidden="true" className="h-4 w-4 shrink-0" />}
-              </button>
-            );
-          })}
-        </div>
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4">
-          <p id="arena-domain-help" className="text-xs text-stone-600">
-            Select one or more domains. Each matchup stays within one domain.
-          </p>
-          {selectedDomains.length > 0 && (
-            <button
-              onClick={() => changeDomains([])}
-              disabled={voting}
-              className="min-h-11 rounded-md px-2 text-xs font-medium text-stone-700 underline underline-offset-2 hover:text-stone-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:opacity-50"
-            >
-              All domains
-            </button>
-          )}
-        </div>
-        {filtersLoading && (
-          <p role="status" className="mt-2 text-xs text-stone-600">
-            Loading domains...
-          </p>
-        )}
-        {filtersError && (
-          <div role="alert" className="mt-2 flex flex-wrap items-center gap-2 text-xs text-red-700">
-            <span>Could not load domains: {filtersError}</span>
-            <button
-              onClick={() => void loadFilters()}
-              disabled={filtersLoading}
-              className="min-h-11 rounded-md border border-red-200 px-3 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:opacity-50"
-            >
-              Retry domains
-            </button>
-          </div>
-        )}
-      </fieldset>
-
       {/* Matchup */}
-      <section className="mb-10 min-h-[420px]">
+      <section className="mb-8 min-h-[420px]">
         {matchupError && (
           <div
             role="alert"
@@ -776,7 +713,7 @@ export default function ArenaPage() {
                       key={btn.key}
                       onClick={() => handleVote(btn.key)}
                       disabled={voting || loading}
-                      className={`rounded-md border px-4 py-2 text-[13px] font-medium transition-colors disabled:opacity-50 ${btn.style}`}
+                      className={`min-h-11 min-w-28 rounded-md border px-5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:opacity-50 ${btn.style}`}
                     >
                       {btn.label}
                     </button>
@@ -879,6 +816,84 @@ export default function ArenaPage() {
       </section>
 
       {/* Arena Rankings */}
+      <fieldset
+        aria-describedby="arena-domain-help"
+        className="mb-10 border-t border-stone-200 pt-5"
+      >
+        <legend className="sr-only">Domains</legend>
+        <div className="flex flex-wrap items-center gap-x-1.5">
+          <span aria-hidden="true" className="mr-1 text-xs font-medium text-stone-700">
+            Domains
+          </span>
+          <button
+            type="button"
+            aria-pressed={selectedDomains.length === 0}
+            disabled={voting}
+            onClick={() => changeDomains([])}
+            className="group inline-flex min-h-11 items-center focus-visible:outline-none"
+          >
+            <span
+              className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-indigo-600 group-disabled:opacity-50 ${
+                selectedDomains.length === 0
+                  ? "bg-stone-900 text-white"
+                  : "bg-white text-stone-600 ring-1 ring-stone-300 group-hover:text-stone-900 group-hover:ring-stone-400"
+              }`}
+            >
+              All
+            </span>
+          </button>
+          {domains.map((domain) => {
+            const selected = selectedDomains.includes(domain);
+            return (
+              <button
+                key={domain}
+                type="button"
+                aria-pressed={selected}
+                disabled={voting}
+                onClick={() =>
+                  changeDomains(
+                    currentDomains.current.includes(domain)
+                      ? currentDomains.current.filter((entry) => entry !== domain)
+                      : [...currentDomains.current, domain],
+                  )
+                }
+                className="group inline-flex min-h-11 items-center focus-visible:outline-none"
+              >
+                <span
+                  className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-indigo-600 group-disabled:opacity-50 ${
+                    selected
+                      ? "bg-stone-900 text-white"
+                      : "bg-white text-stone-600 ring-1 ring-stone-300 group-hover:text-stone-900 group-hover:ring-stone-400"
+                  }`}
+                >
+                  {domain.charAt(0).toUpperCase() + domain.slice(1)}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <p id="arena-domain-help" className="text-xs text-stone-600">
+          Select one or more domains. Each matchup stays within one domain.
+        </p>
+        {filtersLoading && (
+          <p role="status" className="mt-2 text-xs text-stone-600">
+            Loading domains...
+          </p>
+        )}
+        {filtersError && (
+          <div role="alert" className="mt-2 flex flex-wrap items-center gap-2 text-xs text-red-700">
+            <span>Could not load domains: {filtersError}</span>
+            <button
+              onClick={() => void loadFilters()}
+              disabled={filtersLoading}
+              className="min-h-11 rounded-md border border-red-200 px-3 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:opacity-50"
+            >
+              Retry domains
+            </button>
+          </div>
+        )}
+      </fieldset>
+
       <section>
         <h2 className="mb-4 text-sm font-semibold text-stone-700">
           Arena Rankings
