@@ -652,3 +652,63 @@ describe("arena request and mutation guards", () => {
     expect(hooks.state.slots).toEqual(snapshot);
   });
 });
+
+describe("arena back navigation", () => {
+  function stubSessionStorage() {
+    const store = new Map<string, string>();
+    vi.stubGlobal("sessionStorage", {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => void store.set(key, value),
+      removeItem: (key: string) => void store.delete(key),
+    });
+  }
+  // Simulates leaving for /hypothesis/[id] and returning with browser Back.
+  async function remount() {
+    hooks.unmount();
+    hooks.state.slots = [];
+    render();
+    await flush();
+  }
+
+  it("restores the same matchup, domain filter and vote reveal after Back", async () => {
+    stubSessionStorage();
+    render();
+    await flush();
+    toggleDomain("Persuasion");
+    await flush();
+    await button("Test A")();
+    await flush();
+    expect(text()).toContain("Next matchup");
+    api.getMatchup.mockResolvedValue({ data: { ...matchup, id: "match-2" } });
+    const calls = api.getMatchup.mock.calls.length;
+
+    await remount();
+
+    expect(api.getMatchup).toHaveBeenCalledTimes(calls);
+    expect(card("a").hypothesis?.statement).toBe("Idea A");
+    expect(domainCard("Persuasion")["aria-pressed"]).toBe(true);
+    expect(text()).toContain("Next matchup");
+    await button("Next matchup")();
+    await flush();
+    expect(api.getMatchup).toHaveBeenLastCalledWith({ domains: ["persuasion"] });
+  });
+
+  it("restores an unvoted matchup and replaces it if the pair is no longer available", async () => {
+    stubSessionStorage();
+    render();
+    await flush();
+    await remount();
+    expect(api.getMatchup).toHaveBeenCalledTimes(1);
+    expect(text()).toContain("Test A");
+
+    api.castVote.mockRejectedValueOnce(new Error("Matchup not found"));
+    api.getMatchup.mockResolvedValue({
+      data: { ...matchup, id: "match-2", hypothesisA: { ...matchup.hypothesisA, id: "c" } },
+    });
+    await button("Test A")();
+    await flush();
+    expect(api.getMatchup).toHaveBeenCalledTimes(2);
+    expect(card("c")).toBeDefined();
+    expect(text()).toContain("Test A");
+  });
+});
