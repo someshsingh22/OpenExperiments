@@ -1,3 +1,7 @@
+// Historical importer for the launch review database. It is NOT the source of truth
+// for display wording: production hypotheses have since been reworded and extended.
+// Seed new databases from scripts/hypotheses.sql (node scripts/export-hypotheses.mjs);
+// rows inserted here keep the original OSF wording and are never updated on re-run.
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
