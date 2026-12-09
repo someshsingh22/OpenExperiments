@@ -7,6 +7,7 @@ import { getDB } from "@/db";
 import * as schema from "@/db/schema";
 import { cachedQuery, invalidateHypothesisCaches } from "@/lib/edge-cache";
 import ExplorePage from "@/app/explore/page";
+import { exploreDataKey } from "@/lib/feed-blend";
 import { GET, POST } from "./route";
 
 vi.mock("@/db", () => ({ getDB: vi.fn() }));
@@ -109,6 +110,8 @@ beforeEach(() => {
     schema.problemStatements,
     schema.comments,
     schema.experiments,
+    schema.arenaMatchups,
+    schema.arenaVotes,
   ]) {
     const config = getTableConfig(table);
     sqlite.exec(
@@ -146,16 +149,16 @@ afterEach(() => {
 });
 
 describe("Explore server pagination data", () => {
-  it("supplies the exact initial total with five statements in two batches", async () => {
+  it("supplies the exact initial total and a blended page in two batches", async () => {
     const element = await ExplorePage({ searchParams: Promise.resolve({}) });
-    expect(element.props).toMatchObject({
-      initialTotal: 115,
-      initialHypotheses: expect.arrayContaining([expect.objectContaining({ id: "other-59" })]),
-    });
+    expect(element.props).toMatchObject({ initialTotal: 115 });
 
     expect(element.props.initialHypotheses).toHaveLength(50);
+    expect(new Set(element.props.initialHypotheses.map((h: { id: string }) => h.id)).size).toBe(50);
     expect(batch.mock.calls.map(([statements]) => statements.length)).toEqual([3, 2]);
-    expect(queries).toHaveLength(5);
+    expect(queries).toHaveLength(7);
+    expect(vi.mocked(cachedQuery).mock.calls[0][0]).toBe(exploreDataKey());
+    expect(vi.mocked(cachedQuery).mock.calls[0][1]).toBeLessThanOrEqual(300);
   });
 
   it("applies the deep-linked problem statement before the SSR limit", async () => {
@@ -165,11 +168,13 @@ describe("Explore server pagination data", () => {
     expect(element.props).toMatchObject({
       initialPsId: "ps-target",
       initialTotal: 55,
-      initialHypotheses: expect.arrayContaining([expect.objectContaining({ id: "target-54" })]),
     });
     expect(element.props.initialHypotheses).toHaveLength(50);
+    expect(
+      element.props.initialHypotheses.every((h: { id: string }) => h.id.startsWith("target-")),
+    ).toBe(true);
     expect(cachedQuery).not.toHaveBeenCalled();
-    expect(queries).toHaveLength(5);
+    expect(queries).toHaveLength(7);
   });
 
   it("refreshes pre-pagination cache entries rather than hiding further pages", async () => {
@@ -349,6 +354,31 @@ describe("hypotheses collection pagination", () => {
     const body = await list("?sort=top_rated&limit=4");
     expect(body.data.slice(0, 3).map((row) => row.id)).toEqual(["rated-c", "rated-b", "rated-a"]);
     expect(body.data[3].id).toBe("target-54");
+  });
+
+  it("blends recommended pages: stable, filtered, trending first, hour-bounded cache", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    seedHypothesis("hot", { arenaWins: 9, arenaTotal: 10 });
+    sqlite.exec(`
+      INSERT INTO arena_matchups (id, hypothesis_a_id, hypothesis_b_id)
+      VALUES ('m-1', 'hot', 'target-00');
+      INSERT INTO arena_votes (id, matchup_id, vote, created_at)
+      VALUES ('v-1', 'm-1', 'a', ${now - 60}), ('v-2', 'm-1', 'a', ${now - 30 * 86_400});
+    `);
+    const query = "?sort=recommended&problemStatementId=ps-target&limit=30";
+    const response = await GET(new Request(`https://example.test/api/hypotheses${query}`));
+    const maxAge = Number(/s-maxage=(\d+)/.exec(response.headers.get("Cache-Control") ?? "")?.[1]);
+    expect(maxAge).toBeGreaterThan(0);
+    expect(maxAge).toBeLessThanOrEqual(Math.min(300, 3600 - (now % 3600)));
+    const first = (await response.json()) as ListResponse;
+    const second = await list(`${query}&offset=30`);
+    expect(first.total).toBe(56);
+    expect(first.data[0].id).toBe("hot");
+    const ids = [...first.data, ...second.data].map((row) => row.id);
+    expect(ids).toHaveLength(56);
+    expect(new Set(ids).size).toBe(56);
+    expect(ids.every((id) => id === "hot" || id.startsWith("target-"))).toBe(true);
+    expect((await list(query)).data.map((row) => row.id)).toEqual(ids.slice(0, 30));
   });
 
   it("sorts most-discussed by live counts rather than denormalized counters", async () => {

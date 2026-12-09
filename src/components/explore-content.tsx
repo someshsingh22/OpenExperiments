@@ -24,6 +24,7 @@ const STATUS_OPTIONS = [
 ] as const;
 
 const SORT_OPTIONS = [
+  { value: "recommended", label: "Recommended" },
   { value: "newest", label: "Newest" },
   { value: "top_rated", label: "Top Rated" },
   { value: "most_discussed", label: "Most Discussed" },
@@ -58,7 +59,7 @@ function ExploreContentInner({
   const [search, setSearch] = useState("");
   const [domain, setDomain] = useState<DomainFilter>("all");
   const [phase, setPhase] = useState<PhaseFilter>("all");
-  const [sortBy, setSortBy] = useState<SortOption>("newest");
+  const [sortBy, setSortBy] = useState<SortOption>("recommended");
   const [selectedPS, setSelectedPS] = useState<string | null>(initialPsId || null);
   const [hypothesesData, setHypothesesData] = useState<Hypothesis[]>(initialHypotheses);
   const [total, setTotal] = useState(initialTotal);

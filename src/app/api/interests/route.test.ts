@@ -111,6 +111,8 @@ beforeEach(() => {
     schema.stars,
     schema.comments,
     schema.experiments,
+    schema.arenaMatchups,
+    schema.arenaVotes,
   ]) {
     const config = getTableConfig(table);
     sqlite.exec(

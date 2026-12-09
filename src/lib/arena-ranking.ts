@@ -3,6 +3,7 @@ import { and, eq, gt, isNotNull, lte, or, sql } from "drizzle-orm";
 import type { getDB } from "@/db";
 import { arenaMatchups, hypotheses, rateLimits } from "@/db/schema";
 import { invalidateCached } from "@/lib/edge-cache";
+import { exploreDataKey } from "@/lib/feed-blend";
 
 type DB = ReturnType<typeof getDB>;
 
@@ -252,7 +253,7 @@ export async function runClaimedRefit(db: DB): Promise<void> {
     if (changed.length > 0) {
       await Promise.all([
         invalidateCached("home:data"),
-        invalidateCached("explore:data"),
+        invalidateCached(exploreDataKey()),
         ...changed.map((id) => invalidateCached(`hypothesis:${id}`)),
       ]);
     }

@@ -2,9 +2,11 @@ export const runtime = "edge";
 
 import { getDB } from "@/db";
 import { hypotheses, problemStatements, comments, experiments } from "@/db/schema";
-import { desc, eq, sql, inArray } from "drizzle-orm";
+import { eq, sql, inArray } from "drizzle-orm";
 import { ExploreContent } from "@/components/explore-content";
 import { cachedQuery } from "@/lib/edge-cache";
+import { blendFeed, exploreDataKey, hourBucket, secondsLeftInHour } from "@/lib/feed-blend";
+import { loadFeedCandidates } from "@/lib/feed-data";
 import type { Hypothesis, ProblemStatement, Source } from "@/lib/types";
 
 async function getExploreData(problemStatementId?: string): Promise<{
@@ -14,7 +16,11 @@ async function getExploreData(problemStatementId?: string): Promise<{
 }> {
   // Filtered listings bypass the single shared key invalidated by hypothesis writes.
   if (problemStatementId) return fetchExploreData(problemStatementId);
-  const data = await cachedQuery("explore:data", 300, fetchExploreData);
+  // Keyed by hour (and expiring by its end) because the blend reshuffles hourly.
+  const now = Math.floor(Date.now() / 1000);
+  const data = await cachedQuery(exploreDataKey(now), Math.min(300, secondsLeftInHour(now)), () =>
+    fetchExploreData(),
+  );
   // Entries from before pagination was added do not contain an exact total.
   return typeof data.total === "number" ? data : fetchExploreData();
 }
@@ -25,6 +31,7 @@ async function fetchExploreData(problemStatementId?: string): Promise<{
   total: number;
 }> {
   const db = getDB();
+  const now = Math.floor(Date.now() / 1000);
   const where = problemStatementId
     ? inArray(
         hypotheses.problemStatement,
@@ -34,19 +41,18 @@ async function fetchExploreData(problemStatementId?: string): Promise<{
           .where(eq(problemStatements.id, problemStatementId)),
       )
     : undefined;
-  const [rows, psRows, [{ count }]] = await db.batch([
-    db
-      .select()
-      .from(hypotheses)
-      .where(where)
-      .orderBy(desc(hypotheses.submittedAt), desc(hypotheses.id))
-      .limit(50),
+  // Same anonymous "recommended" blend as /api/hypotheses?sort=recommended.
+  const [{ candidates, total: count }, psRows] = await Promise.all([
+    loadFeedCandidates(db, where, now),
     db.select().from(problemStatements),
-    db
-      .select({ count: sql<number>`count(*)` })
-      .from(hypotheses)
-      .where(where),
   ]);
+  const ids = blendFeed(candidates, { seed: `${hourBucket(now)}` })
+    .slice(0, 50)
+    .map((entry) => entry.id);
+  const fetched =
+    ids.length > 0 ? await db.select().from(hypotheses).where(inArray(hypotheses.id, ids)) : [];
+  const rowById = new Map(fetched.map((row) => [row.id, row]));
+  const rows = ids.flatMap((id) => rowById.get(id) ?? []);
 
   const hypIds = rows.map((r) => r.id);
   const commentCounts = new Map<string, number>();

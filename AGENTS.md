@@ -109,6 +109,16 @@ diversity slots and "because…" reasons); data access lives in
 `src/lib/interests.ts`. Explicit interests and implicit activity signals stay
 separate; implicit signals are derived at query time, not stored.
 
+Explore defaults to a blended "recommended" order (`src/lib/feed-blend.ts`,
+pure; candidates from `src/lib/feed-data.ts`). Each block of 10 holds 5 interest,
+3 trending (Wilson lower bound of arena wins/total plus votes in the last 7 days)
+and 2 seeded-random cards, with at most 2 consecutive cards per problem statement.
+Filters apply before blending; empty buckets fall back to the others. The seed
+is the hour bucket, so `/api/hypotheses?sort=recommended` stays public (no
+interest slots; cache bounded by the hour's end) and the SSR key is
+`exploreDataKey()`. `/api/hypotheses/for-you` fills interest slots from
+`rankForYou`.
+
 ## Hypothesis Lifecycle
 
 ```

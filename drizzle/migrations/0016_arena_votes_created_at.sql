@@ -1,0 +1,1 @@
+CREATE INDEX `idx_arena_votes_created_at` ON `arena_votes` (`created_at`);
