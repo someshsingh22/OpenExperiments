@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, isNotNull, isNull, lt, ne, or } from "drizzle-orm";
-import { verifiedEmailAccount } from "@/lib/authors";
+import { verifiedEmailAccount, visibleHypothesisAuthors } from "@/lib/authors";
 import type { getDB } from "@/db";
 import {
   datasets,
@@ -178,8 +178,12 @@ export async function buildSnapshotForHypothesis(
   now: Date,
 ): Promise<HypothesisSnapshot> {
   const revealed = h.phase === "completed";
+  // Anonymous snapshots credit "Anonymous", so their authors are never read.
+  const hypothesisAuthors = visibleHypothesisAuthors(h);
   const authorEmails = [
-    ...new Set(h.authors.map((a) => a.email?.trim().toLowerCase()).filter((e): e is string => !!e)),
+    ...new Set(
+      hypothesisAuthors.map((a) => a.email?.trim().toLowerCase()).filter((e): e is string => !!e),
+    ),
   ];
   const [authorRows, experimentRows, accountRows] = await Promise.all([
     h.submittedBy
@@ -206,7 +210,7 @@ export async function buildSnapshotForHypothesis(
   ]);
   // Account holders contribute their ORCID and affiliation; emails never enter the snapshot.
   const accounts = new Map(accountRows.map((r) => [r.email?.toLowerCase(), r]));
-  const authors = h.authors.map((a) => {
+  const authors = hypothesisAuthors.map((a) => {
     const account = a.email ? accounts.get(a.email.trim().toLowerCase()) : undefined;
     return {
       name: a.name,

@@ -29,7 +29,7 @@ import { HypothesisDoi } from "@/components/hypothesis-doi";
 import type { Hypothesis, HypothesisDoiVersion, Experiment, Comment, Domain } from "@/lib/types";
 import { generateHypothesisBibtex } from "@/lib/citation";
 import { indexCommentThreads } from "@/lib/comment-threads";
-import { agentLabel, formatDate, formatPValue } from "@/lib/format";
+import { formatDate, formatPValue, sourceByline } from "@/lib/format";
 import { HypothesisConstructs } from "@/components/hypothesis-constructs";
 import { ResearchPlanText } from "@/components/research-plan-text";
 import { AuthorList } from "@/components/author-list";
@@ -208,13 +208,20 @@ export function HypothesisDetailContent({
                   <>
                     <Cpu className="h-4 w-4 text-indigo-700" />
                     <span className="font-medium text-indigo-700">
-                      {agentLabel(hypothesis.source, hypothesis.agentName, hypothesis.agentModel)}
+                      {sourceByline(
+                        hypothesis.source,
+                        hypothesis.agentName,
+                        hypothesis.agentModel,
+                        hypothesis.isAnonymous,
+                      )}
                     </span>
                   </>
                 ) : (
                   <>
                     <Brain className="h-4 w-4" />
-                    <span>Human</span>
+                    <span>
+                      {sourceByline(hypothesis.source, null, null, hypothesis.isAnonymous)}
+                    </span>
                   </>
                 )}
               </span>
@@ -227,7 +234,7 @@ export function HypothesisDetailContent({
               <Calendar className="h-4 w-4" />
               {fmtDate(hypothesis.submittedAt)}
             </span>
-            {!blind && <AuthorList authors={hypothesis.authors} />}
+            {!blind && !hypothesis.isAnonymous && <AuthorList authors={hypothesis.authors} />}
           </div>
           {hypothesis.problemStatement && (
             <p className="mt-2 text-sm text-stone-600">Problem: {hypothesis.problemStatement}</p>

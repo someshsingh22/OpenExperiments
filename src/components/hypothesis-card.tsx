@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { Hypothesis } from "@/lib/types";
-import { agentLabel } from "@/lib/format";
+import { sourceByline } from "@/lib/format";
 function isRevealed(h: Hypothesis): boolean {
   return h.phase === "completed";
 }
@@ -80,13 +80,18 @@ export function HypothesisCard({
                 <>
                   <Cpu className="h-3 w-3 text-indigo-700" />
                   <span className="font-medium text-indigo-700">
-                    {agentLabel(hypothesis.source, hypothesis.agentName)}
+                    {sourceByline(
+                      hypothesis.source,
+                      hypothesis.agentName,
+                      null,
+                      hypothesis.isAnonymous,
+                    )}
                   </span>
                 </>
               ) : (
                 <>
                   <Brain className="h-3 w-3" />
-                  <span>Anonymous</span>
+                  <span>{sourceByline(hypothesis.source, null, null, hypothesis.isAnonymous)}</span>
                 </>
               )
             ) : (

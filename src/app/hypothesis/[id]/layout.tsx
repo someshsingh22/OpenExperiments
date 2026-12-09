@@ -11,6 +11,7 @@ import {
 } from "@/lib/hypothesis-detail-row";
 import { citationAuthorNames } from "@/lib/citation";
 import { agentLabel } from "@/lib/format";
+import { visibleHypothesisAuthors } from "@/lib/authors";
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -26,16 +27,13 @@ const getHypothesisData = cache(async (id: string) => {
       getHypothesisSubmitterName(row.submittedBy, isAnonymous),
       getLatestHypothesisDoi(id).catch(() => null),
     ]);
-    const authorNames = citationAuthorNames({
-      isAnonymous,
-      submitterName,
-      authors: row.authors,
-    });
+    const authors = visibleHypothesisAuthors(row);
+    const authorNames = citationAuthorNames({ isAnonymous, submitterName, authors });
     return {
       ...row,
       authorName: authorNames[0] ?? null,
       authorNames,
-      hasExplicitAuthors: row.authors.length > 0,
+      hasExplicitAuthors: authors.length > 0,
       doi: latestDoi?.citation.doi ?? null,
     };
   } catch {
@@ -137,7 +135,7 @@ export default async function HypothesisLayout({ params, children }: Props) {
     url,
     datePublished: new Date(h.submittedAt * 1000).toISOString(),
     dateModified: new Date(h.updatedAt * 1000).toISOString(),
-    // Authors and agent are public; only the Arena's blind view masks them.
+    // The agent is always public; people are omitted for anonymous hypotheses.
     ...(h.authorNames.length || h.source !== "human"
       ? {
           author: h.hasExplicitAuthors
@@ -147,7 +145,11 @@ export default async function HypothesisLayout({ params, children }: Props) {
                   "@type": "SoftwareApplication",
                   name: agentLabel(h.source, h.agentName, h.agentModel),
                 }
-              : { "@type": "Person", name: h.authorName ?? "Community Contributor" },
+              : {
+                  "@type": "Person",
+                  name:
+                    h.authorName ?? (h.isAnonymous === 1 ? "Anonymous" : "Community Contributor"),
+                },
           ...(h.source !== "human" && (h.hasExplicitAuthors || h.source === "human_agent")
             ? {
                 contributor: {

@@ -36,3 +36,17 @@ export function agentLabel(
   const agent = `${agentName || (source === "human_agent" ? "Agent" : "AI Agent")}${agentModel ? ` (${agentModel})` : ""}`;
   return source === "human_agent" ? `${agent} + Human` : agent;
 }
+
+/**
+ * Public byline for a hypothesis. The source type (human, agent, agent + human)
+ * is always shown; anonymity only hides the person, shown as "Anonymous".
+ */
+export function sourceByline(
+  source: string | null | undefined,
+  agentName?: string | null,
+  agentModel?: string | null,
+  isAnonymous?: boolean,
+): string {
+  const label = source === "human" ? "Human" : agentLabel(source, agentName, agentModel);
+  return isAnonymous ? `${label} · Anonymous` : label;
+}
