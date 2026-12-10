@@ -1,0 +1,103 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  merge_group:
+  workflow_dispatch:
+
+# Fork PRs run with a read-only token and no secrets. Keep it that way:
+# never switch this workflow to `pull_request_target`.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: App
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Format
+        run: npm run format:check
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Migrations match schema
+        run: |
+          npx drizzle-kit check
+          npx drizzle-kit generate
+          if [ -n "$(git status --porcelain drizzle/)" ]; then
+            git status --porcelain drizzle/
+            echo "::error::src/db/schema.ts has changes without a migration. Run 'npx drizzle-kit generate' and commit the result."
+            exit 1
+          fi
+
+      - name: Research catalog SQL in sync
+        run: node scripts/research-catalog.mjs --check
+
+      - name: Cloudflare Pages build
+        run: npx @cloudflare/next-on-pages
+
+  mcp:
+    name: MCP server and worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      # mcp-worker's wrangler requires Node 22.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            mcp-server/package-lock.json
+            mcp-worker/package-lock.json
+
+      - name: Install mcp-server
+        run: npm ci
+        working-directory: mcp-server
+
+      - name: Test mcp-server
+        run: npm test
+        working-directory: mcp-server
+
+      - name: Generated skill content in sync
+        run: |
+          if ! git diff --exit-code mcp-server/src/content.generated.ts; then
+            echo "::error::skills/ changed without regenerating mcp-server content. Run 'npm --prefix mcp-server run build' and commit the result."
+            exit 1
+          fi
+
+      - name: Install mcp-worker
+        run: npm ci
+        working-directory: mcp-worker
+
+      - name: Typecheck mcp-worker
+        run: npm run typecheck
+        working-directory: mcp-worker
+
+      - name: Build mcp-worker (dry run)
+        run: npm run build
+        working-directory: mcp-worker

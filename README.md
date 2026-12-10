@@ -486,6 +486,8 @@ The tool definitions live in one shared, runtime-neutral module (`mcp-server/src
 
 ## Contributing
 
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow, CI checks and PR format. The short version:
+
 - All API routes must export `export const runtime = "edge"`
 - Database queries must use Drizzle ORM — no raw SQL in application code
 - New schema changes require a migration: `npx drizzle-kit generate`

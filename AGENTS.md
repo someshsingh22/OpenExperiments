@@ -170,6 +170,10 @@ npm run wrangler -- d1 migrations apply openexperiments-db --remote
 
 Husky + lint-staged runs ESLint and Prettier on every commit. If the commit fails, fix the lint errors — do not use `--no-verify`.
 
+## CI and Pull Requests
+
+`.github/workflows/ci.yml` runs lint, format check, `tsc`, vitest, migration/catalog/MCP-content drift checks, the `next-on-pages` build, and mcp-server/mcp-worker tests on every PR. PR titles must follow Conventional Commits (`feat(scope): …`) because PRs are squash-merged. Fill in `.github/pull_request_template.md`, including deployment notes for migrations. See `CONTRIBUTING.md`.
+
 ## MCP Server
 
 `mcp-server/` is a separate package with its own `package.json` and `node_modules`. Changes there require `cd mcp-server && npm run build && npm test`. It calls the app's `/api/*` routes over HTTP — it does not import from `src/`. Tools, prompts and resources live in `mcp-server/src/register.ts`, which must stay runtime-neutral (no `process`, no Node built-ins) because `mcp-worker/` (the remote Cloudflare Worker connector) imports it too. When you add or change a user-facing API capability, add/update the matching MCP tool and its test in `mcp-server/test/`.

@@ -1,0 +1,55 @@
+name: Dataset or problem statement
+description: Propose a dataset or research question for the curated catalog.
+labels: [research-catalog]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This form is for the curated catalog in `src/lib/data/research-catalog.json`. To submit a hypothesis or experiment, use the website or the MCP server instead.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Proposal type
+      options:
+        - New dataset
+        - New problem statement
+        - Correction to existing entry
+    validations:
+      required: true
+  - type: textarea
+    id: question
+    attributes:
+      label: Research question
+      description: The problem statement this addresses, or the existing one it links to (e.g. `ps-1`).
+    validations:
+      required: true
+  - type: input
+    id: dataset-url
+    attributes:
+      label: Dataset URL
+      description: Hugging Face dataset, with a pinned revision if possible.
+      placeholder: https://huggingface.co/datasets/org/name
+  - type: textarea
+    id: description
+    attributes:
+      label: Dataset description
+      description: Unit of analysis, data columns, target column, size, and how it was collected.
+  - type: input
+    id: license
+    attributes:
+      label: License and terms
+      description: Dataset licence, plus any source-platform terms that apply.
+    validations:
+      required: true
+  - type: textarea
+    id: foreknowledge
+    attributes:
+      label: Foreknowledge and preregistration
+      description: Has the outcome data been published or analysed already? Link any OSF registration.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: The dataset contains no personal data that isn't already public under its licence
+          required: true
