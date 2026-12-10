@@ -11,9 +11,6 @@ const linkClass =
   "inline-flex min-h-11 items-center rounded-md px-2 text-sm font-medium text-stone-800 underline underline-offset-4 hover:text-stone-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600";
 const primaryClass =
   "inline-flex min-h-11 items-center justify-center rounded-md bg-stone-900 px-5 text-sm font-medium text-white transition-colors hover:bg-stone-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600";
-const disclaimer =
-  "A playful comparison, not a personality test or scientific assessment. Model judgments were collected once and never affect human rankings.";
-
 function expiryDate(value: number) {
   return new Date(value < 1e12 ? value * 1000 : value);
 }
@@ -30,10 +27,10 @@ export function AlignmentChart({ alignment }: { alignment: ArenaAlignment }) {
     <div>
       <h2 className="font-serif text-2xl leading-tight font-medium text-balance text-stone-900 sm:text-3xl">
         {closest.length === 0
-          ? "Your research instincts are still taking shape."
+          ? "Your research taste is still taking shape."
           : closest.length === 1
-            ? `Your research instincts think most like ${names}.`
-            : `Your research instincts sit between ${names}.`}
+            ? `Your research taste matches ${names} most.`
+            : `Your research taste sits between ${names}.`}
       </h2>
       <p className="mt-2 max-w-prose text-sm text-stone-600">
         How often each model picked the same option as you on the matchups you both judged,
@@ -145,7 +142,7 @@ export function ArenaAlignmentReward({ refreshKey }: { refreshKey: number }) {
 
   return (
     <section
-      aria-label="Your research instincts compared with AI models"
+      aria-label="Your research taste compared with AI models"
       className="mb-8 rounded-lg border border-stone-300 bg-white p-5 sm:p-7"
     >
       {error ? (
@@ -161,11 +158,11 @@ export function ArenaAlignmentReward({ refreshKey }: { refreshKey: number }) {
             {alignment.requiresSignIn ? (
               <div>
                 <h2 className="font-serif text-xl leading-snug font-medium text-balance text-stone-900 sm:text-2xl">
-                  Do your research instincts think like Claude, GPT, or Gemini?
+                  Does your research taste match Claude, GPT, or Gemini?
                 </h2>
                 <p className="mt-2 max-w-prose text-sm text-stone-600">
                   Sign in or scan your NeurIPS badge, then vote on {alignment.threshold} matchups to
-                  see which model agrees with you most. Anonymous votes still count toward the
+                  see which model shares your taste. Anonymous votes still count toward the
                   rankings, but can&rsquo;t unlock a result.
                 </p>
                 <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -202,7 +199,7 @@ export function ArenaAlignmentReward({ refreshKey }: { refreshKey: number }) {
               <>
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <h2 className="font-serif text-xl leading-snug font-medium text-stone-900 sm:text-2xl">
-                    Claude, GPT, or Gemini: who thinks like you?
+                    Claude, GPT, or Gemini: who shares your research taste?
                   </h2>
                   <span className="type-data text-sm text-stone-700">
                     {alignment.comparedCount}/{alignment.threshold}
@@ -210,7 +207,7 @@ export function ArenaAlignmentReward({ refreshKey }: { refreshKey: number }) {
                 </div>
                 <p className="mt-2 max-w-prose text-sm text-stone-600">
                   {alignment.remaining} more {alignment.remaining === 1 ? "vote" : "votes"} to see
-                  which of Claude, GPT, Gemini, Grok, Kimi and MAI agrees with you most.
+                  which of Claude, GPT, Gemini, Grok, Kimi and MAI shares your taste.
                 </p>
                 <progress
                   aria-label="Votes toward your model comparison"
@@ -220,24 +217,6 @@ export function ArenaAlignmentReward({ refreshKey }: { refreshKey: number }) {
                 />
               </>
             )}
-            <p className="mt-5 max-w-prose border-t border-stone-200 pt-4 text-xs leading-relaxed text-stone-600">
-              {disclaimer}
-              {alignment.expiresAt && (
-                <>
-                  {" "}
-                  Available until{" "}
-                  <time dateTime={expiryDate(alignment.expiresAt).toISOString()}>
-                    {expiryDate(alignment.expiresAt).toLocaleDateString("en-US", {
-                      month: "short",
-                      day: "numeric",
-                      year: "numeric",
-                      timeZone: "UTC",
-                    })}
-                  </time>
-                  .
-                </>
-              )}
-            </p>
           </>
         )
       )}

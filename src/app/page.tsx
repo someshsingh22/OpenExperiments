@@ -13,12 +13,7 @@ import {
 import { eq, desc, sql, inArray } from "drizzle-orm";
 import { HomeDynamicSections } from "@/components/home-dynamic-sections";
 import { cachedQuery } from "@/lib/edge-cache";
-import {
-  FAST_TRACK_HEADLINE,
-  FAST_TRACK_PATH,
-  FAST_TRACK_SUBLINE,
-  fastTrackActive,
-} from "@/lib/event";
+import { FAST_TRACK_HEADLINE, FAST_TRACK_PATH, fastTrackActive } from "@/lib/event";
 import type { Hypothesis, Source } from "@/lib/types";
 
 function getHomeData() {
@@ -144,42 +139,6 @@ export default async function HomePage() {
 
   return (
     <>
-      {fastTrackActive() && (
-        <section
-          aria-labelledby="fast-track-heading"
-          className="border-t-2 border-b border-t-stone-900 border-b-stone-200 bg-stone-50"
-        >
-          <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-8 sm:px-6 md:flex-row md:items-center md:justify-between md:gap-10">
-            <div className="max-w-2xl">
-              <h2
-                id="fast-track-heading"
-                className="font-serif text-2xl leading-snug font-medium text-balance text-stone-900 sm:text-3xl"
-              >
-                {FAST_TRACK_HEADLINE}
-              </h2>
-              <p className="mt-2 text-sm leading-relaxed text-stone-700 sm:text-base">
-                At NeurIPS 2026? {FAST_TRACK_SUBLINE}
-              </p>
-            </div>
-            <div className="flex shrink-0 flex-col items-start gap-2 md:items-end">
-              <Link
-                href={FAST_TRACK_PATH}
-                className="inline-flex min-h-11 items-center gap-2 rounded-md bg-stone-900 px-6 text-sm font-medium text-white transition-colors hover:bg-stone-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-              >
-                Start: scan your badge
-                <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
-              </Link>
-              <Link
-                href="/submit/quick"
-                className="inline-flex min-h-11 items-center text-sm text-stone-700 underline underline-offset-4 hover:text-stone-950"
-              >
-                Already have an idea? Submit it in 1 minute
-              </Link>
-            </div>
-          </div>
-        </section>
-      )}
-
       {/* Hero */}
       <section className="border-b border-stone-200 bg-white">
         <div className="mx-auto max-w-3xl px-4 pt-16 pb-16 text-center sm:px-6 sm:pt-20">
@@ -206,6 +165,40 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+
+      {fastTrackActive() && (
+        <section
+          aria-labelledby="fast-track-heading"
+          className="border-b border-stone-200 bg-stone-50"
+        >
+          <div className="mx-auto flex max-w-5xl flex-col gap-4 px-4 py-6 sm:px-6 md:flex-row md:items-center md:justify-between md:gap-8">
+            <div className="max-w-2xl">
+              <h2
+                id="fast-track-heading"
+                className="font-serif text-xl leading-snug font-medium text-balance text-stone-900 sm:text-2xl"
+              >
+                At NeurIPS 2026? {FAST_TRACK_HEADLINE}
+              </h2>
+              <p className="mt-1 text-sm text-stone-700">Find out in 12 votes.</p>
+            </div>
+            <div className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-1">
+              <Link
+                href={FAST_TRACK_PATH}
+                className="inline-flex min-h-11 items-center gap-2 rounded-md bg-stone-900 px-5 text-sm font-medium text-white transition-colors hover:bg-stone-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+              >
+                Start voting
+                <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+              </Link>
+              <Link
+                href="/submit/quick"
+                className="inline-flex min-h-11 items-center text-sm text-stone-700 underline underline-offset-4 hover:text-stone-950"
+              >
+                Submit an idea in 1 minute
+              </Link>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* How It Works */}
       <section className="border-b border-stone-200 bg-white">
