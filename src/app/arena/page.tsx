@@ -116,14 +116,12 @@ function ArenaCard({
   hypothesis,
   label,
   starred,
-  starCount,
   starPending,
   onStar,
 }: {
   hypothesis: { id: string; statement: string; domain: string[] };
   label: string;
   starred?: boolean;
-  starCount?: number;
   starPending?: boolean;
   onStar?: (id: string) => void;
 }) {
@@ -167,7 +165,7 @@ function ArenaCard({
           }`}
         >
           <Star className={`h-3 w-3 ${starred ? "fill-amber-400" : ""}`} />
-          {starCount != null ? starCount : "Star"}
+          {starred ? "Starred" : "Star"}
         </button>
         <div className="relative" ref={shareRef}>
           <button
@@ -232,7 +230,6 @@ export default function ArenaPage() {
     Awaited<ReturnType<typeof getArenaRankings>>["data"]
   >([]);
   const [starredIds, setStarredIds] = useState<Set<string>>(new Set());
-  const [starCounts, setStarCounts] = useState<Map<string, number>>(new Map());
   const userId = user?.id;
   const hypothesisAId = matchup?.hypothesisA?.id;
   const hypothesisBId = matchup?.hypothesisB?.id;
@@ -402,7 +399,6 @@ export default function ArenaPage() {
     starLocks.current.clear();
     setStarsUserId(userId);
     setStarredIds(new Set());
-    setStarCounts(new Map());
     setPendingStars(new Set());
     // Only a real account change invalidates the vote state; the initial run
     // must keep a vote reveal restored from the session snapshot.
@@ -449,13 +445,6 @@ export default function ArenaPage() {
           }
           return next;
         });
-        setStarCounts((prev) => {
-          const next = new Map(prev);
-          for (const [id, status] of Object.entries(res.data)) {
-            if (canApply(id)) next.set(id, status.count);
-          }
-          return next;
-        });
       })
       .catch(() => {});
     return () => {
@@ -482,17 +471,11 @@ export default function ArenaPage() {
 
       // Optimistic update
       const wasStarred = starredIds.has(id);
-      const prevCount = starCounts.get(id);
 
       setStarredIds((prev) => {
         const next = new Set(prev);
         if (wasStarred) next.delete(id);
         else next.add(id);
-        return next;
-      });
-      setStarCounts((prev) => {
-        const next = new Map(prev);
-        next.set(id, wasStarred ? Math.max(0, (prevCount ?? 0) - 1) : (prevCount ?? 0) + 1);
         return next;
       });
 
@@ -506,12 +489,6 @@ export default function ArenaPage() {
           else next.delete(id);
           return next;
         });
-        setStarCounts((prev) => {
-          if (!isCurrent()) return prev;
-          const next = new Map(prev);
-          next.set(id, res.data.count);
-          return next;
-        });
       } catch {
         if (!isCurrent()) return;
         // Revert on failure
@@ -520,13 +497,6 @@ export default function ArenaPage() {
           const next = new Set(prev);
           if (wasStarred) next.add(id);
           else next.delete(id);
-          return next;
-        });
-        setStarCounts((prev) => {
-          if (!isCurrent()) return prev;
-          const next = new Map(prev);
-          if (prevCount === undefined) next.delete(id);
-          else next.set(id, prevCount);
           return next;
         });
       } finally {
@@ -541,7 +511,7 @@ export default function ArenaPage() {
         }
       }
     },
-    [userId, setShowAuthModal, starredIds, starCounts],
+    [userId, setShowAuthModal, starredIds],
   );
 
   const handleVote = async (vote: "a" | "b" | "tie" | "both_weak") => {
@@ -647,9 +617,6 @@ export default function ArenaPage() {
                     hypothesis={matchup.hypothesisA}
                     label="Hypothesis A"
                     starred={starsForCurrentUser && starredIds.has(matchup.hypothesisA.id)}
-                    starCount={
-                      starsForCurrentUser ? starCounts.get(matchup.hypothesisA.id) : undefined
-                    }
                     starPending={starsForCurrentUser && pendingStars.has(matchup.hypothesisA.id)}
                     onStar={handleStar}
                   />
@@ -670,9 +637,6 @@ export default function ArenaPage() {
                     hypothesis={matchup.hypothesisB}
                     label="Hypothesis B"
                     starred={starsForCurrentUser && starredIds.has(matchup.hypothesisB.id)}
-                    starCount={
-                      starsForCurrentUser ? starCounts.get(matchup.hypothesisB.id) : undefined
-                    }
                     starPending={starsForCurrentUser && pendingStars.has(matchup.hypothesisB.id)}
                     onStar={handleStar}
                   />
