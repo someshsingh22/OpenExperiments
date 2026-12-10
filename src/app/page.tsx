@@ -14,13 +14,7 @@ import {
 import { eq, desc, sql, inArray } from "drizzle-orm";
 import { HomeDynamicSections } from "@/components/home-dynamic-sections";
 import { cachedQuery } from "@/lib/edge-cache";
-import {
-  FAST_TRACK_PATH,
-  FAST_TRACK_SUBLINE,
-  NEURIPS_LOGO,
-  QUIZ_HEADLINE,
-  fastTrackActive,
-} from "@/lib/event";
+import { FAST_TRACK_PATH, NEURIPS_LOGO, QUIZ_HEADLINE, fastTrackActive } from "@/lib/event";
 import type { Hypothesis, Source } from "@/lib/types";
 
 function getHomeData() {
@@ -208,13 +202,13 @@ export default async function HomePage() {
               </div>
             </div>
             <div className="flex flex-col rounded-lg border border-t-4 border-stone-200 border-t-stone-900 bg-white p-6">
-              <p className="type-data text-sm text-stone-600" aria-hidden="true">
+              <p className="type-data text-xs text-stone-600 sm:text-sm" aria-hidden="true">
                 Claude · GPT · Gemini · Grok · Kimi · MAI
               </p>
               <h2 className="mt-4 font-serif text-xl leading-snug font-medium text-balance text-stone-900 sm:text-2xl">
                 {QUIZ_HEADLINE}
               </h2>
-              <p className="mt-2 text-sm leading-relaxed text-stone-700">{FAST_TRACK_SUBLINE}</p>
+              <p className="mt-2 text-sm leading-relaxed text-stone-700">Find out in 12 votes.</p>
               <div className="mt-auto pt-5">
                 <Link
                   href="/arena"
