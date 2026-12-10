@@ -1,5 +1,6 @@
 export const runtime = "edge";
 
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { getDB } from "@/db";
@@ -13,7 +14,13 @@ import {
 import { eq, desc, sql, inArray } from "drizzle-orm";
 import { HomeDynamicSections } from "@/components/home-dynamic-sections";
 import { cachedQuery } from "@/lib/edge-cache";
-import { FAST_TRACK_HEADLINE, FAST_TRACK_PATH, fastTrackActive } from "@/lib/event";
+import {
+  FAST_TRACK_PATH,
+  FAST_TRACK_SUBLINE,
+  NEURIPS_LOGO,
+  QUIZ_HEADLINE,
+  fastTrackActive,
+} from "@/lib/event";
 import type { Hypothesis, Source } from "@/lib/types";
 
 function getHomeData() {
@@ -167,34 +174,56 @@ export default async function HomePage() {
       </section>
 
       {fastTrackActive() && (
-        <section
-          aria-labelledby="fast-track-heading"
-          className="border-b border-stone-200 bg-stone-50"
-        >
-          <div className="mx-auto flex max-w-5xl flex-col gap-4 px-4 py-6 sm:px-6 md:flex-row md:items-center md:justify-between md:gap-8">
-            <div className="max-w-2xl">
-              <h2
-                id="fast-track-heading"
-                className="font-serif text-xl leading-snug font-medium text-balance text-stone-900 sm:text-2xl"
-              >
-                At NeurIPS 2026? {FAST_TRACK_HEADLINE}
+        <section aria-label="NeurIPS 2026" className="border-b border-stone-200 bg-stone-50">
+          <div className="mx-auto grid max-w-5xl gap-4 px-4 py-8 sm:px-6 md:grid-cols-2">
+            <div className="flex flex-col rounded-lg border border-t-4 border-stone-200 border-t-[#68448B] bg-white p-6">
+              <Image
+                src={NEURIPS_LOGO}
+                alt="NeurIPS"
+                width={107}
+                height={48}
+                unoptimized
+                className="h-12 w-auto self-start"
+              />
+              <h2 className="mt-4 font-serif text-xl leading-snug font-medium text-balance text-stone-900 sm:text-2xl">
+                At NeurIPS 2026? Join the fast track.
               </h2>
-              <p className="mt-1 text-sm text-stone-700">Find out in 12 votes.</p>
+              <p className="mt-2 text-sm leading-relaxed text-stone-700">
+                Scan your badge to vote on hypotheses and pitch your own idea, credited to you.
+              </p>
+              <div className="mt-auto flex flex-wrap items-center gap-x-5 gap-y-1 pt-5">
+                <Link
+                  href={FAST_TRACK_PATH}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-md bg-[#68448B] px-5 text-sm font-medium text-white transition-colors hover:bg-[#553670] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                >
+                  Scan your badge
+                  <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+                </Link>
+                <Link
+                  href="/submit/quick"
+                  className="inline-flex min-h-11 items-center text-sm text-stone-700 underline underline-offset-4 hover:text-stone-950"
+                >
+                  Submit an idea in 1 minute
+                </Link>
+              </div>
             </div>
-            <div className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-1">
-              <Link
-                href={FAST_TRACK_PATH}
-                className="inline-flex min-h-11 items-center gap-2 rounded-md bg-stone-900 px-5 text-sm font-medium text-white transition-colors hover:bg-stone-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-              >
-                Start voting
-                <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
-              </Link>
-              <Link
-                href="/submit/quick"
-                className="inline-flex min-h-11 items-center text-sm text-stone-700 underline underline-offset-4 hover:text-stone-950"
-              >
-                Submit an idea in 1 minute
-              </Link>
+            <div className="flex flex-col rounded-lg border border-t-4 border-stone-200 border-t-stone-900 bg-white p-6">
+              <p className="type-data text-sm text-stone-600" aria-hidden="true">
+                Claude · GPT · Gemini · Grok · Kimi · MAI
+              </p>
+              <h2 className="mt-4 font-serif text-xl leading-snug font-medium text-balance text-stone-900 sm:text-2xl">
+                {QUIZ_HEADLINE}
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-stone-700">{FAST_TRACK_SUBLINE}</p>
+              <div className="mt-auto pt-5">
+                <Link
+                  href="/arena"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-md bg-stone-900 px-5 text-sm font-medium text-white transition-colors hover:bg-stone-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                >
+                  Take the quiz
+                  <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+                </Link>
+              </div>
             </div>
           </div>
         </section>

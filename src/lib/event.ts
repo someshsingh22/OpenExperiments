@@ -8,6 +8,8 @@ export const HANDOFF_SECONDS = 5 * 60;
 export const FAST_TRACK_ENDS_AT = Date.UTC(2027, 0, 8);
 export const FAST_TRACK_PATH = "/poster";
 export const FAST_TRACK_HEADLINE = "Does your research taste match Claude, GPT, or Gemini?";
+export const QUIZ_HEADLINE = "Which LLMs do your research tastes align with? Take our quiz!";
+export const NEURIPS_LOGO = "/neurips-logo.svg";
 export const FAST_TRACK_SUBLINE =
   "Find out in 12 votes. Pick the hypothesis you'd rather see tested, then see which of Claude, GPT, Gemini, Grok, Kimi and MAI shares your taste.";
 

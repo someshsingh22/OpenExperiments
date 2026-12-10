@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect } from "react";
 import { useAuth } from "@/components/auth-provider";
@@ -29,10 +30,20 @@ export function EventBanner() {
 
   if (!active) return null;
   return (
-    <div className="sticky top-0 z-40 border-b border-amber-200 bg-amber-50 text-sm text-amber-950">
+    <div className="sticky top-0 z-40 border-b border-[#916BA4]/40 bg-[#F4EFF7] text-sm text-[#3D2752]">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2">
-        <span className="font-medium">NeurIPS fast track</span>
-        <span className="truncate text-amber-900">{user?.name}</span>
+        <span className="flex items-center gap-2 font-medium">
+          <Image
+            src="/neurips-mark.svg"
+            alt=""
+            width={20}
+            height={20}
+            unoptimized
+            className="h-5 w-5"
+          />
+          NeurIPS fast track
+        </span>
+        <span className="truncate text-[#55396F]">{user?.name}</span>
         <nav className="ml-auto flex items-center gap-3">
           <Link href="/arena" className="underline-offset-4 hover:underline">
             Vote

@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import jsQR from "jsqr";
@@ -8,6 +9,7 @@ import QRCode from "qrcode";
 import { useAuth } from "@/components/auth-provider";
 import {
   FAST_TRACK_HEADLINE,
+  NEURIPS_LOGO,
   FAST_TRACK_SUBLINE,
   parseBadgeQr,
   suggestAffiliation,
@@ -362,6 +364,14 @@ function PosterInner() {
 
   return (
     <div className="space-y-4">
+      <Image
+        src={NEURIPS_LOGO}
+        alt="NeurIPS 2026"
+        width={125}
+        height={56}
+        unoptimized
+        className="h-14 w-auto"
+      />
       <h1 className="font-serif text-3xl leading-[1.15] font-medium text-balance text-stone-900 sm:text-4xl">
         {FAST_TRACK_HEADLINE}
       </h1>
