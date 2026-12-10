@@ -95,7 +95,6 @@ type Props = {
   onStar?: (id: string) => Promise<void>;
   hypothesis?: { id: string; statement: string };
   starred?: boolean;
-  starCount?: number;
   starPending?: boolean;
   disabled?: boolean;
 };
@@ -291,7 +290,7 @@ describe("arena request and mutation guards", () => {
     expect(text()).toContain("No matchups available.");
     expect(text()).toContain("No pairs of live hypotheses");
     expect(text()).not.toContain("Could not load matchup");
-    await button("All domains")();
+    await button("All")();
     await flush();
     expect(api.getMatchup).toHaveBeenLastCalledWith({ domains: [] });
     expect(domainCard("Memorability")["aria-pressed"]).toBe(false);
@@ -363,9 +362,8 @@ describe("arena request and mutation guards", () => {
     batch.resolve(stars);
     await flush();
     expect(card("a").starred).toBe(true);
-    expect(card("a").starCount).toBe(9);
     expect(card("a").starPending).toBe(false);
-    expect(card("b").starCount).toBe(3);
+    expect(card("b").starred).toBe(false);
   });
 
   it("rolls back failed stars and releases the per-ID lock", async () => {
@@ -375,7 +373,6 @@ describe("arena request and mutation guards", () => {
     await card("a").onStar("a");
     await flush();
     expect(card("a").starred).toBe(false);
-    expect(card("a").starCount).toBe(2);
     expect(card("a").starPending).toBe(false);
     await card("a").onStar("a");
     await flush();
@@ -394,7 +391,6 @@ describe("arena request and mutation guards", () => {
     auth.user = null;
     render();
     expect(card("a").starred).toBe(false);
-    expect(card("a").starCount).toBeUndefined();
     await flush();
     await card("a").onStar("a");
     expect(auth.setShowAuthModal).toHaveBeenCalledWith(true);
@@ -408,7 +404,6 @@ describe("arena request and mutation guards", () => {
     await pending;
     await flush();
     expect(card("a").starred).toBe(false);
-    expect(card("a").starCount).toBe(2);
     expect(card("a").starPending).toBe(false);
   });
 
@@ -428,14 +423,14 @@ describe("arena request and mutation guards", () => {
     await oldPending;
     await flush();
     expect(card("a").starPending).toBe(true);
-    expect(card("a").starCount).toBe(3);
+    expect(card("a").starred).toBe(true);
     await card("a").onStar("a");
     expect(api.toggleStar).toHaveBeenCalledTimes(2);
     newMutation.resolve({ data: { starred: true, count: 4 } });
     await newPending;
     await flush();
     expect(card("a").starPending).toBe(false);
-    expect(card("a").starCount).toBe(4);
+    expect(card("a").starred).toBe(true);
   });
 
   it("discards an older matchup's star batch even for a shared hypothesis ID", async () => {
@@ -455,8 +450,7 @@ describe("arena request and mutation guards", () => {
     oldBatch.resolve(stars);
     await flush();
     expect(card("b").starred).toBe(true);
-    expect(card("b").starCount).toBe(10);
-    expect(card("c").starCount).toBe(4);
+    expect(card("c").starred).toBe(false);
   });
 
   it("keeps the latest rankings when the initial response arrives after a successful vote", async () => {
