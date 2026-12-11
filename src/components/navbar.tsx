@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Image from "next/image";
-import { Bot, Menu, X, LogOut, User, ChevronDown } from "lucide-react";
+import { Bot, Menu, X, LogOut, User, ChevronDown, Scale } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
 import clsx from "clsx";
 import { useAuth } from "./auth-provider";
@@ -234,6 +234,16 @@ export function Navbar() {
                         <User className="h-3.5 w-3.5" />
                         My Profile
                       </Link>
+                      {fastTrackActive() && (
+                        <Link
+                          href={`/profile/${user.id}#research-taste`}
+                          onClick={() => setUserMenuOpen(false)}
+                          className="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm text-stone-600 transition-colors hover:bg-stone-50 hover:text-stone-900"
+                        >
+                          <Scale className="h-3.5 w-3.5" />
+                          Research taste
+                        </Link>
+                      )}
                       <Link
                         href="/settings/mcp"
                         onClick={() => setUserMenuOpen(false)}
@@ -347,6 +357,15 @@ export function Navbar() {
                   >
                     My Profile
                   </Link>
+                  {fastTrackActive() && (
+                    <Link
+                      href={`/profile/${user.id}#research-taste`}
+                      onClick={() => setMobileOpen(false)}
+                      className="flex min-h-11 items-center rounded-md px-3 text-sm font-medium text-stone-600"
+                    >
+                      Research taste
+                    </Link>
+                  )}
                   <Link
                     href="/settings/mcp"
                     onClick={() => setMobileOpen(false)}

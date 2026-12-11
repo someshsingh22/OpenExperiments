@@ -73,8 +73,7 @@ export function ExperimentsContent({ initialExperiments }: ExperimentsContentPro
       <header className="mb-12">
         <h1 className="type-title text-stone-900">Experiments</h1>
         <p className="mt-4 text-base leading-relaxed text-stone-600">
-          Study plans and experiments from our team and community. Preregistration records a plan,
-          not a completed result; each study shows its current status.
+          Study plans and experiments from our team and community.
         </p>
       </header>
 

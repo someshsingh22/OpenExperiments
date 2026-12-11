@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
-import { Star, Share2, Copy, Twitter, Linkedin, Brain, Cpu, X } from "lucide-react";
+import { Star, Share2, Copy, Twitter, Linkedin, X } from "lucide-react";
 import {
   getArenaRankings,
   getMatchup,
@@ -14,8 +14,8 @@ import {
 import { useAuth } from "@/components/auth-provider";
 import { DomainTag } from "@/components/domain-tag";
 import type { Domain } from "@/lib/types";
-import { agentLabel } from "@/lib/format";
 import { ArenaAlignmentReward } from "@/components/arena-llm";
+import { ArenaReveal } from "@/components/arena-reveal";
 
 type ArenaHypothesis = {
   id: string;
@@ -24,6 +24,9 @@ type ArenaHypothesis = {
   problemStatement?: string;
   source?: string;
   agentName?: string | null;
+  arenaElo?: number | null;
+  winRate?: number | null;
+  arenaTotal?: number | null;
 };
 type ArenaMatchup = {
   id: string;
@@ -44,7 +47,7 @@ type ArenaView = {
 
 // Per-tab snapshot so returning from a hypothesis page (browser Back) restores
 // the same matchup instead of drawing a new random pair.
-const ARENA_VIEW_KEY = "arena:view:v1";
+const ARENA_VIEW_KEY = "arena:view:v2";
 const ARENA_VIEW_TTL_MS = 30 * 60 * 1000;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -116,6 +119,7 @@ function writeArenaView(view: ArenaView | null) {
 
 const PITCH_EVERY = 4;
 const PITCH_DISMISSED_KEY = "arena:pitch-dismissed:v1";
+const AUTO_ADVANCE_MS = 1500;
 
 /** Link to the quick form, prefilled with the question and domains the voter just judged. */
 function quickSubmitHref(matchup: ArenaMatchup, from: string) {
@@ -164,12 +168,14 @@ function PitchPrompt({ href, onDismiss }: { href: string; onDismiss: () => void 
 function ArenaCard({
   hypothesis,
   label,
+  revealed,
   starred,
   starPending,
   onStar,
 }: {
-  hypothesis: { id: string; statement: string; domain: string[] };
+  hypothesis: ArenaHypothesis;
   label: string;
+  revealed?: boolean;
   starred?: boolean;
   starPending?: boolean;
   onStar?: (id: string) => void;
@@ -262,6 +268,7 @@ function ArenaCard({
             </div>
           )}
         </div>
+        {revealed && <ArenaReveal hypothesis={hypothesis} />}
       </div>
     </div>
   );
@@ -273,6 +280,7 @@ export default function ArenaPage() {
   const [sessionVotes, setSessionVotes] = useState(0);
   const [pitchDismissed, setPitchDismissed] = useState(false);
   const [lastVoteNeither, setLastVoteNeither] = useState(false);
+  const [autoAdvance, setAutoAdvance] = useState(false);
   const [matchup, setMatchup] = useState<ArenaMatchup | null>(null);
   const [viewRestored, setViewRestored] = useState(false);
   const [hasVoted, setHasVoted] = useState(false);
@@ -338,6 +346,7 @@ export default function ArenaPage() {
     matchupLock.current = true;
     const request = ++matchupRequest.current;
     const isCurrent = () => mounted.current && request === matchupRequest.current;
+    setAutoAdvance(false);
     setLoading(true);
     setMatchupError("");
     try {
@@ -392,6 +401,7 @@ export default function ArenaPage() {
     voted.current = false;
     setMatchup(null);
     setHasVoted(false);
+    setAutoAdvance(false);
     setVoteError("");
     void loadMatchup();
   };
@@ -479,6 +489,7 @@ export default function ArenaPage() {
     voted.current = false;
     setVoting(false);
     setHasVoted(false);
+    setAutoAdvance(false);
     setVoteError("");
   }, [userId]);
 
@@ -610,6 +621,7 @@ export default function ArenaPage() {
         prev?.id === matchupId ? { ...prev, ...res.data, id: matchupId } : prev,
       );
       setHasVoted(true);
+      setAutoAdvance(true);
       setSessionVotes((count) => count + 1);
       setLastVoteNeither(vote === "both_weak");
       setAlignmentRevision((value) => value + 1);
@@ -622,6 +634,7 @@ export default function ArenaPage() {
       if (err instanceof Error && err.message.includes("Already voted")) {
         voted.current = true;
         setHasVoted(true);
+        setAutoAdvance(true);
         setAlignmentRevision((value) => value + 1);
       }
     } finally {
@@ -637,18 +650,20 @@ export default function ArenaPage() {
     }
   };
 
-  // Source labels (revealed after voting)
-  const sourceLabel = (h: { source?: string; agentName?: string | null } | null) => {
-    if (!h) return "Unknown";
-    return !h.source || h.source === "human" ? "Human" : agentLabel(h.source, h.agentName);
-  };
-  const sourceIsAI = (h: { source?: string } | null) => !!h?.source && h.source !== "human";
+  const showPitch =
+    !!matchup &&
+    hasVoted &&
+    !pitchDismissed &&
+    (lastVoteNeither || (sessionVotes > 0 && sessionVotes % PITCH_EVERY === 0));
+  // The pitch prompt asks for action, so it holds the matchup until Next.
+  const advancing = autoAdvance && hasVoted && !showPitch && !loading && !voting;
+  const advanceMatchupId = advancing ? matchup?.id : undefined;
 
-  // Percentages from meaningful votes only (A + B + Tie), excluding both_weak
-  const meaningful = matchup ? matchup.votesA + matchup.votesB + matchup.votesTie : 0;
-  const pctA = meaningful > 0 ? (matchup!.votesA / meaningful) * 100 : 0;
-  const pctB = meaningful > 0 ? (matchup!.votesB / meaningful) * 100 : 0;
-  const pctTie = meaningful > 0 ? (matchup!.votesTie / meaningful) * 100 : 0;
+  useEffect(() => {
+    if (!advanceMatchupId) return;
+    const timer = setTimeout(() => void loadMatchup(), AUTO_ADVANCE_MS);
+    return () => clearTimeout(timer);
+  }, [advanceMatchupId, loadMatchup]);
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
@@ -692,6 +707,7 @@ export default function ArenaPage() {
                   <ArenaCard
                     hypothesis={matchup.hypothesisA}
                     label="Hypothesis A"
+                    revealed={hasVoted}
                     starred={starsForCurrentUser && starredIds.has(matchup.hypothesisA.id)}
                     starPending={starsForCurrentUser && pendingStars.has(matchup.hypothesisA.id)}
                     onStar={handleStar}
@@ -712,6 +728,7 @@ export default function ArenaPage() {
                   <ArenaCard
                     hypothesis={matchup.hypothesisB}
                     label="Hypothesis B"
+                    revealed={hasVoted}
                     starred={starsForCurrentUser && starredIds.has(matchup.hypothesisB.id)}
                     starPending={starsForCurrentUser && pendingStars.has(matchup.hypothesisB.id)}
                     onStar={handleStar}
@@ -770,83 +787,34 @@ export default function ArenaPage() {
               </div>
             ) : (
               <div className="mt-6 space-y-4">
-                {/* Source reveal */}
-                <div className="flex items-center justify-between gap-4 text-[13px]">
-                  <div className="flex items-center gap-1.5">
-                    {sourceIsAI(matchup.hypothesisA) ? (
-                      <Cpu className="h-3.5 w-3.5 text-indigo-700" />
-                    ) : (
-                      <Brain className="h-3.5 w-3.5 text-stone-600" />
-                    )}
-                    <span
-                      className={`font-medium ${sourceIsAI(matchup.hypothesisA) ? "text-indigo-700" : "text-stone-700"}`}
-                    >
-                      {sourceLabel(matchup.hypothesisA)}
-                    </span>
-                  </div>
-                  <span className="text-xs text-stone-600">vs</span>
-                  <div className="flex items-center gap-1.5">
-                    <span
-                      className={`font-medium ${sourceIsAI(matchup.hypothesisB) ? "text-indigo-700" : "text-stone-700"}`}
-                    >
-                      {sourceLabel(matchup.hypothesisB)}
-                    </span>
-                    {sourceIsAI(matchup.hypothesisB) ? (
-                      <Cpu className="h-3.5 w-3.5 text-indigo-700" />
-                    ) : (
-                      <Brain className="h-3.5 w-3.5 text-stone-600" />
-                    )}
-                  </div>
-                </div>
-
-                <p className="text-xs font-medium text-stone-700">
-                  {matchup.totalVotes} {matchup.totalVotes === 1 ? "vote" : "votes"}
-                </p>
-                {/* Vote distribution bar */}
-                <div
-                  role="img"
-                  aria-label={`Votes: Test A ${Math.round(pctA)}%, both equally ${Math.round(pctTie)}%, Test B ${Math.round(pctB)}%. Percentages exclude neither votes.`}
-                  className="flex h-6 overflow-hidden rounded-md border border-stone-200"
-                >
-                  <div
-                    className="flex items-center justify-center bg-stone-700 text-xs font-medium text-white"
-                    style={{ width: `${pctA}%` }}
-                  >
-                    {pctA > 12 ? `${Math.round(pctA)}%` : ""}
-                  </div>
-                  <div
-                    className="flex items-center justify-center bg-stone-300 text-xs font-medium text-stone-600"
-                    style={{ width: `${pctTie}%` }}
-                  >
-                    {pctTie > 12 ? `${Math.round(pctTie)}%` : ""}
-                  </div>
-                  <div
-                    className="flex items-center justify-center bg-stone-500 text-xs font-medium text-white"
-                    style={{ width: `${pctB}%` }}
-                  >
-                    {pctB > 12 ? `${Math.round(pctB)}%` : ""}
-                  </div>
-                </div>
-                <p className="text-xs text-stone-600">
-                  A · Both equally · B. Bar excludes “Neither” votes.
-                </p>
-
-                {!pitchDismissed &&
-                  (lastVoteNeither || (sessionVotes > 0 && sessionVotes % PITCH_EVERY === 0)) && (
-                    <PitchPrompt
-                      href={quickSubmitHref(matchup, "arena")}
-                      onDismiss={dismissPitch}
-                    />
-                  )}
+                {showPitch && (
+                  <PitchPrompt href={quickSubmitHref(matchup, "arena")} onDismiss={dismissPitch} />
+                )}
 
                 <div className="flex justify-center">
-                  <button
-                    onClick={() => void loadMatchup()}
-                    disabled={loading || voting}
-                    className="rounded-md border border-stone-300 px-4 py-2 text-[13px] font-medium text-stone-600 transition-colors hover:border-stone-400 hover:text-stone-800 disabled:opacity-50"
-                  >
-                    {loading ? "Loading matchup…" : "Next matchup"}
-                  </button>
+                  <div className="flex flex-col items-stretch gap-1.5">
+                    <button
+                      onClick={() => void loadMatchup()}
+                      disabled={loading || voting}
+                      className="rounded-md border border-stone-300 px-4 py-2 text-[13px] font-medium text-stone-600 transition-colors hover:border-stone-400 hover:text-stone-800 disabled:opacity-50"
+                    >
+                      {loading ? "Loading matchup…" : "Next matchup"}
+                    </button>
+                    {advancing && (
+                      <div
+                        aria-hidden="true"
+                        className="h-0.5 overflow-hidden rounded-full bg-stone-200"
+                      >
+                        <div
+                          key={advanceMatchupId}
+                          className="h-full origin-left bg-stone-600"
+                          style={{
+                            animation: `arena-advance ${AUTO_ADVANCE_MS}ms linear forwards`,
+                          }}
+                        />
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             )}
@@ -945,7 +913,9 @@ export default function ArenaPage() {
       <section>
         <h2 className="mb-4 text-sm font-semibold text-stone-700">
           Arena Rankings
-          <span className="ml-2 text-xs font-normal text-stone-600">completed only</span>
+          {leaderboard.length > 0 && (
+            <span className="ml-2 text-xs font-normal text-stone-600">completed only</span>
+          )}
         </h2>
         {rankingsRefreshing && (
           <p role="status" className="mb-3 text-xs text-stone-600">
@@ -965,8 +935,8 @@ export default function ArenaPage() {
           </div>
         )}
         {leaderboard.length === 0 && !rankingsRefreshing && !rankingsError && (
-          <p className="rounded-lg border border-stone-200 bg-white px-3 py-4 text-sm text-stone-600">
-            No hypotheses have completed evaluation yet. Rankings appear here once they do.
+          <p className="text-sm text-stone-600">
+            Coming soon. Rankings appear once hypotheses complete evaluation.
           </p>
         )}
         <div

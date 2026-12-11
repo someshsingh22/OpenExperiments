@@ -24,6 +24,7 @@ import {
 import { EvidenceBadge } from "@/components/evidence-badge";
 import { DomainTag } from "@/components/domain-tag";
 import { ProfileInterests } from "@/components/profile-interests";
+import { ResearchTasteCard } from "@/components/research-taste";
 import { updateProfile } from "@/lib/api";
 import type { Domain, HypothesisStatus, Phase } from "@/lib/types";
 import { formatDate } from "@/lib/format";
@@ -457,6 +458,8 @@ export default function ProfilePage() {
           </span>
         </div>
       </div>
+
+      {isOwner && <ResearchTasteCard />}
 
       {isOwner && <ProfileInterests />}
 

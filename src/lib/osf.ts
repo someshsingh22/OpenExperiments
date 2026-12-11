@@ -152,8 +152,7 @@ export const OSF_SECTIONS: OsfSection[] = [
     key: "limitations",
     title: "Limitations & ethics",
     help: "Optional. Known biases, ethical considerations, and appropriate / inappropriate uses.",
-    placeholder:
-      "Observational data — associations are not causal. The population is self-selected and may not generalize …",
+    placeholder: "",
     required: false,
     minLength: 0,
   },

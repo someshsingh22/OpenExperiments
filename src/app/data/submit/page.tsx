@@ -149,9 +149,8 @@ export default function DatasetSubmitPage() {
           <h1 className="type-title text-stone-900">Register a dataset</h1>
         </div>
         <p className="text-base leading-relaxed text-stone-600">
-          A dataset here is a research instrument, not a benchmark. Link a Hugging Face dataset and
-          answer a few OSF-style questions so every hypothesis tested on it inherits a shared,
-          scientific understanding of the data.
+          Link a Hugging Face dataset and answer a few OSF-style questions so every hypothesis
+          tested on it inherits a shared, scientific understanding of the data.
         </p>
       </header>
 

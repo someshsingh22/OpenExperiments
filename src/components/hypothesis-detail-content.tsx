@@ -478,73 +478,67 @@ export function HypothesisDetailContent({
             {activeTab === "evidence" && revealed && (
               <div>
                 {(hypothesis.status === "data_tested" || hypothesis.status === "field_validated") &&
-                completedExp?.results ? (
-                  <div className="space-y-4 rounded-lg border border-stone-200 bg-white p-5">
-                    <h3 className="text-sm font-medium text-stone-600">Results</h3>
-                    {hypothesis.evidenceScore != null && (
-                      <div>
-                        <div className="mb-1.5 flex justify-between text-sm">
-                          <span className="text-stone-600">Evidence Score</span>
-                          <span className="font-medium text-stone-700">
-                            {hypothesis.evidenceScore}/100
-                          </span>
+                  completedExp?.results && (
+                    <div className="space-y-4 rounded-lg border border-stone-200 bg-white p-5">
+                      <h3 className="text-sm font-medium text-stone-600">Results</h3>
+                      {hypothesis.evidenceScore != null && (
+                        <div>
+                          <div className="mb-1.5 flex justify-between text-sm">
+                            <span className="text-stone-600">Evidence Score</span>
+                            <span className="font-medium text-stone-700">
+                              {hypothesis.evidenceScore}/100
+                            </span>
+                          </div>
+                          <div className="h-2 overflow-hidden rounded-full bg-stone-100">
+                            <div
+                              className="h-full rounded-full bg-teal-500"
+                              style={{ width: `${hypothesis.evidenceScore}%` }}
+                            />
+                          </div>
                         </div>
-                        <div className="h-2 overflow-hidden rounded-full bg-stone-100">
-                          <div
-                            className="h-full rounded-full bg-teal-500"
-                            style={{ width: `${hypothesis.evidenceScore}%` }}
-                          />
-                        </div>
+                      )}
+                      <div className="grid gap-4 sm:grid-cols-3">
+                        {completedExp.results.pValue != null && (
+                          <div>
+                            <p className="text-xs text-stone-600">p-value</p>
+                            <p className="type-data text-sm font-medium text-stone-800">
+                              {formatPValue(completedExp.results.pValue)}
+                            </p>
+                          </div>
+                        )}
+                        {completedExp.results.effectSize != null && (
+                          <div>
+                            <p className="text-xs text-stone-600">Effect Size</p>
+                            <p className="type-data text-sm font-medium text-stone-800">
+                              {completedExp.results.effectSize}
+                            </p>
+                          </div>
+                        )}
+                        {completedExp.results.confidenceInterval && (
+                          <div>
+                            <p className="text-xs text-stone-600">95% CI</p>
+                            <p className="type-data text-sm font-medium text-stone-800">
+                              [{completedExp.results.confidenceInterval[0].toFixed(2)},{" "}
+                              {completedExp.results.confidenceInterval[1].toFixed(2)}]
+                            </p>
+                          </div>
+                        )}
                       </div>
-                    )}
-                    <div className="grid gap-4 sm:grid-cols-3">
-                      {completedExp.results.pValue != null && (
-                        <div>
-                          <p className="text-xs text-stone-600">p-value</p>
-                          <p className="type-data text-sm font-medium text-stone-800">
-                            {formatPValue(completedExp.results.pValue)}
-                          </p>
-                        </div>
-                      )}
-                      {completedExp.results.effectSize != null && (
-                        <div>
-                          <p className="text-xs text-stone-600">Effect Size</p>
-                          <p className="type-data text-sm font-medium text-stone-800">
-                            {completedExp.results.effectSize}
-                          </p>
-                        </div>
-                      )}
-                      {completedExp.results.confidenceInterval && (
-                        <div>
-                          <p className="text-xs text-stone-600">95% CI</p>
-                          <p className="type-data text-sm font-medium text-stone-800">
-                            [{completedExp.results.confidenceInterval[0].toFixed(2)},{" "}
-                            {completedExp.results.confidenceInterval[1].toFixed(2)}]
-                          </p>
-                        </div>
-                      )}
+                      <div>
+                        <p className="mb-1 text-xs text-stone-600">Methodology</p>
+                        <p className="text-sm text-stone-600">{completedExp.methodology}</p>
+                      </div>
+                      <div className="mt-4 flex gap-3">
+                        <Link
+                          href={`/procedures/${completedExp.id}`}
+                          className="inline-flex items-center gap-1.5 rounded-md border border-stone-900 bg-stone-900 px-4 py-2 text-xs font-medium text-white hover:bg-stone-800"
+                        >
+                          <FileText className="h-3.5 w-3.5" />
+                          Detailed Procedures
+                        </Link>
+                      </div>
                     </div>
-                    <div>
-                      <p className="mb-1 text-xs text-stone-600">Methodology</p>
-                      <p className="text-sm text-stone-600">{completedExp.methodology}</p>
-                    </div>
-                    <div className="mt-4 flex gap-3">
-                      <Link
-                        href={`/procedures/${completedExp.id}`}
-                        className="inline-flex items-center gap-1.5 rounded-md border border-stone-900 bg-stone-900 px-4 py-2 text-xs font-medium text-white hover:bg-stone-800"
-                      >
-                        <FileText className="h-3.5 w-3.5" />
-                        Detailed Procedures
-                      </Link>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="rounded-lg border border-dashed border-stone-300 p-8 text-center">
-                    <p className="text-sm text-stone-600">
-                      Not yet tested against observational data.
-                    </p>
-                  </div>
-                )}
+                  )}
               </div>
             )}
 

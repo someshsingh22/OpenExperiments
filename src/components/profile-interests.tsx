@@ -102,7 +102,6 @@ export function ProfileInterests() {
           {intentLabels.length > 0 && (
             <p className="text-xs text-stone-600">Here to: {intentLabels.join(" · ")}</p>
           )}
-          <p className="text-xs text-stone-500">Only you can see this.</p>
         </div>
       )}
       {note && <p className="mt-3 text-xs text-stone-600">{note}</p>}

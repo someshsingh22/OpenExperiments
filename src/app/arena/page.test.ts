@@ -1,6 +1,7 @@
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ArenaPage from "./page";
+import { ArenaReveal } from "@/components/arena-reveal";
 
 const api = vi.hoisted(() => ({
   getMatchup: vi.fn(),
@@ -117,7 +118,7 @@ function button(label: string) {
 function card(id: string) {
   const node = elements().find((element) => element.props.hypothesis?.id === id);
   if (!node?.props.onStar) throw new Error(`Missing card: ${id}`);
-  return node.props as Props & { onStar: (id: string) => Promise<void> };
+  return node.props as Props & { onStar: (id: string) => Promise<void>; revealed?: boolean };
 }
 function domainCard(label: string) {
   const node = elements().find((element) => element.type === "button" && text(element) === label);
@@ -341,7 +342,7 @@ describe("arena request and mutation guards", () => {
     expect(api.castVote).toHaveBeenCalledExactlyOnceWith("match-1", "a");
     expect(api.getArenaRankings).toHaveBeenCalledTimes(2);
     expect(api.getStarsBatch).toHaveBeenCalledTimes(1);
-    expect(text()).toContain("Agent B");
+    expect(card("b").revealed).toBe(true);
   });
 
   it("serializes each star ID and merges other IDs without overwriting a newer mutation", async () => {
@@ -520,7 +521,7 @@ describe("arena request and mutation guards", () => {
     expect(api.getMatchup).toHaveBeenCalledTimes(2);
     next.reject(new Error("matchup offline"));
     await flush();
-    expect(text()).toContain("Agent B");
+    expect(card("b").revealed).toBe(true);
     expect(text()).toContain("Could not load matchup: matchup offline");
     expect(text()).not.toContain("Test A");
     api.getMatchup.mockResolvedValueOnce({
@@ -604,18 +605,58 @@ describe("arena request and mutation guards", () => {
     expect(api.castVote).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps the human vote caption outside the three distribution segments", async () => {
+  it("reveals source and win rate inside each card only after voting", async () => {
+    api.getMatchup.mockResolvedValueOnce({
+      data: {
+        ...matchup,
+        hypothesisA: { ...matchup.hypothesisA, arenaElo: 1042, winRate: 61, arenaTotal: 18 },
+      },
+    });
     render();
     await flush();
+    expect(card("a").revealed).toBe(false);
     await button("Test A")();
     await flush();
-    const bar = elements().find((element) => element.props.role === "img");
-    expect(bar).toBeDefined();
-    const segments = React.Children.toArray(bar?.props.children).filter(React.isValidElement);
-    expect(segments).toHaveLength(3);
-    expect(segments.every((segment) => segment.type === "div")).toBe(true);
-    expect(text(bar)).not.toContain("Bar excludes");
-    expect(text()).toContain("Bar excludes “Neither” votes.");
+    const revealed = ["a", "b"].map((id) => {
+      const props = card(id) as Props & {
+        revealed?: boolean;
+        hypothesis: Parameters<typeof ArenaReveal>[0]["hypothesis"];
+      };
+      expect(props.revealed).toBe(true);
+      return text(ArenaReveal({ hypothesis: props.hypothesis }));
+    });
+    expect(revealed).toEqual(["By Human·61% wins", "By Agent B·No votes yet"]);
+    expect(text()).not.toContain("Bar excludes");
+  });
+
+  it("auto-advances shortly after a vote unless the pitch prompt is showing", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      render();
+      await flush();
+      await button("Test A")();
+      await flush();
+      api.getMatchup.mockResolvedValueOnce({ data: { ...matchup, id: "match-2" } });
+      vi.advanceTimersByTime(1400);
+      expect(api.getMatchup).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(100);
+      await flush();
+      expect(api.getMatchup).toHaveBeenCalledTimes(2);
+      expect(text()).toContain("Test A");
+
+      await button("Neither")();
+      await flush();
+      expect(
+        elements().some((element) =>
+          String((element.props as { href?: unknown }).href).startsWith("/submit/quick"),
+        ),
+      ).toBe(true);
+      vi.advanceTimersByTime(5000);
+      await flush();
+      expect(api.getMatchup).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("clears the previous account's vote reveal and rejects its in-flight vote response", async () => {

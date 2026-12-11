@@ -234,6 +234,7 @@ describe("personal alignment after the shared-vote threshold", () => {
     ]);
     expect(result).toMatchObject({ comparedCount: 2, remaining: 0, unlocked: true });
     expect(result.closest).toEqual(["claude", "gpt", "mai"]);
+    expect(result.families[0]).toMatchObject({ model: "claude-medium", effort: "low" });
     expect(
       result.families.map((family) => [family.matches, family.compared, family.agreement]),
     ).toEqual([

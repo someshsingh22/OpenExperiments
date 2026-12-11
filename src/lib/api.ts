@@ -297,6 +297,15 @@ export function getArenaAlignment(options?: { signal?: AbortSignal }): Promise<{
   return fetchJSON("/api/arena/alignment", { ...options, cache: "no-store" });
 }
 
+type ArenaMatchupHypothesis = {
+  id: string;
+  statement: string;
+  domain: string[];
+  arenaElo: number | null;
+  winRate: number | null;
+  arenaTotal: number | null;
+};
+
 export async function getMatchup(params: ArenaFilters = {}): Promise<{
   data: {
     id: string;
@@ -304,8 +313,8 @@ export async function getMatchup(params: ArenaFilters = {}): Promise<{
     votesA: number;
     votesB: number;
     votesTie: number;
-    hypothesisA: { id: string; statement: string; domain: string[]; arenaElo: number | null };
-    hypothesisB: { id: string; statement: string; domain: string[]; arenaElo: number | null };
+    hypothesisA: ArenaMatchupHypothesis;
+    hypothesisB: ArenaMatchupHypothesis;
   } | null;
 }> {
   const query = new URLSearchParams();

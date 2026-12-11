@@ -23,6 +23,7 @@ export interface LlmFamilyResult {
   family: string;
   label: string;
   model: string;
+  effort: string;
   matches: number;
   compared: number;
   agreement: number | null;
@@ -254,6 +255,7 @@ export function buildAlignment(
       family: judge.family,
       label: judge.label,
       model: judge.model,
+      effort: judge.effort,
       matches,
       compared: compared.length,
       agreement: compared.length ? (100 * matches) / compared.length : null,

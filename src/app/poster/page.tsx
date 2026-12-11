@@ -229,8 +229,7 @@ function ConfirmForm({
       <p className="text-sm text-stone-700">
         Continue saves this email and affiliation to OpenExperiments for the NeurIPS fast track. You
         can vote and submit ideas right away. Ideas you submit show your email as the author unless
-        you choose to post anonymously. This is not a full account; you can claim your contributions
-        later with Google sign-in.
+        you choose to post anonymously.
       </p>
       {error && (
         <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-900">
