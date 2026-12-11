@@ -254,6 +254,7 @@ export async function runClaimedRefit(db: DB): Promise<void> {
       await Promise.all([
         invalidateCached("home:data"),
         invalidateCached(exploreDataKey()),
+        invalidateCached("arena:rankings:v1"),
         ...changed.map((id) => invalidateCached(`hypothesis:${id}`)),
       ]);
     }

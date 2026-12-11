@@ -335,12 +335,27 @@ describe("public edge query cache", () => {
     {
       operation: "hypothesis update",
       invalidate: () => api.invalidateHypothesisCaches("h-1"),
-      keys: ["home:data", exploreDataKey(), "sitemap:hyps", "hypothesis:h-1"],
+      keys: [
+        "home:data",
+        exploreDataKey(),
+        "sitemap:hyps",
+        "arena:llm-campaign:v1",
+        "arena:rankings:v1",
+        "arena:pool:v3:[]",
+        "hypothesis:h-1",
+      ],
     },
     {
       operation: "hypothesis creation",
       invalidate: () => api.invalidateHypothesisCaches(),
-      keys: ["home:data", exploreDataKey(), "sitemap:hyps"],
+      keys: [
+        "home:data",
+        exploreDataKey(),
+        "sitemap:hyps",
+        "arena:llm-campaign:v1",
+        "arena:rankings:v1",
+        "arena:pool:v3:[]",
+      ],
     },
     {
       operation: "experiment update",
@@ -352,6 +367,9 @@ describe("public edge query cache", () => {
       "home:data",
       exploreDataKey(),
       "sitemap:hyps",
+      "arena:llm-campaign:v1",
+      "arena:rankings:v1",
+      "arena:pool:v3:[]",
       "hypothesis:h-1",
       "hypothesis:h-2",
       "experiments:list",
@@ -375,7 +393,7 @@ describe("public edge query cache", () => {
   it("attempts all dependency deletions when one fails", async () => {
     cache.delete.mockRejectedValueOnce(new Error("deletion failure"));
     await expect(api.invalidateHypothesisCaches("h-1")).resolves.toBeUndefined();
-    expect(cache.delete).toHaveBeenCalledTimes(4);
+    expect(cache.delete).toHaveBeenCalledTimes(7);
     expect(warn).toHaveBeenCalledWith("[edge-cache] invalidation failed");
   });
 

@@ -144,19 +144,20 @@ describe("arena matchup GET", () => {
   it("separates cached selections and canonicalizes duplicate domains", async () => {
     seedFilteredPool();
     await serve("?domain=persuasion&domain=memorability&domain=persuasion");
-    expect(cachedQuery).toHaveBeenLastCalledWith(
-      'arena:pool:v2:["memorability","persuasion"]',
+    expect(cachedQuery).toHaveBeenCalledWith(
+      'arena:pool:v3:["memorability","persuasion"]',
       60,
       expect.any(Function),
     );
+    expect(cachedQuery).toHaveBeenCalledWith("arena:llm-campaign:v1", 60, expect.any(Function));
     await serve("?domain=persuasion");
-    expect(cachedQuery).toHaveBeenLastCalledWith(
-      'arena:pool:v2:["persuasion"]',
+    expect(cachedQuery).toHaveBeenCalledWith(
+      'arena:pool:v3:["persuasion"]',
       60,
       expect.any(Function),
     );
     await serve();
-    expect(cachedQuery).toHaveBeenLastCalledWith("arena:pool:v2:[]", 60, expect.any(Function));
+    expect(cachedQuery).toHaveBeenCalledWith("arena:pool:v3:[]", 60, expect.any(Function));
   });
 
   it("returns 404 when no question has two live hypotheses", async () => {
@@ -187,8 +188,8 @@ describe("arena matchup GET", () => {
       expect(matchup.hypothesisA).not.toHaveProperty("rationale");
     }
     expect(d1.rows("SELECT * FROM arena_matchups")).toEqual([]);
-    // Pool + campaign reads, then one batch of marker + matchups + details.
-    expect(d1.roundTrips.slice(0, 3)).toEqual([1, 1, 3]);
+    // Pool + campaign reads, then one batch of marker + matchups (card details come from cached pool).
+    expect(d1.roundTrips.slice(0, 3)).toEqual([1, 1, 2]);
   });
 
   it("presents an existing row in the sampled orientation with matching counters", async () => {

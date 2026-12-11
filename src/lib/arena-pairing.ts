@@ -17,15 +17,36 @@ export interface PoolEntry {
   battles: number;
 }
 
+/** Display fields cached alongside the pool so serving a matchup needs no second hypotheses query. */
+export interface ArenaHypothesisCard {
+  id: string;
+  statement: string;
+  domain: string[];
+  problemStatement: string;
+  arenaElo: number | null;
+  winRate: number | null;
+  arenaTotal: number | null;
+  source: string;
+  agentName: string | null;
+}
+
+export interface ArenaPoolData {
+  entries: PoolEntry[];
+  hypotheses: Record<string, ArenaHypothesisCard>;
+}
+
 /** Share of opponents drawn uniformly so no pair is starved of votes. */
 const EXPLORATION = 0.1;
 
 /**
- * Live hypotheses that share a question and domain with at least one other.
- * A multi-domain hypothesis can enter several groups; samplePairs deduplicates
- * pairs across groups. Group keys become integers to keep the cached pool small.
+ * Live hypotheses that share a question and domain with at least one other,
+ * together with their card display fields so serving a matchup avoids a
+ * second query against `hypotheses`.
  */
-export async function loadArenaPool(db: DB, filters: ArenaFilters = {}): Promise<PoolEntry[]> {
+export async function loadArenaPoolData(
+  db: DB,
+  filters: ArenaFilters = {},
+): Promise<ArenaPoolData> {
   const conditions = [eq(hypotheses.phase, "live")];
   if (filters.domains?.length) {
     conditions.push(
@@ -40,10 +61,14 @@ export async function loadArenaPool(db: DB, filters: ArenaFilters = {}): Promise
   const rows = await db
     .select({
       id: hypotheses.id,
-      problemStatement: hypotheses.problemStatement,
+      statement: hypotheses.statement,
       domains: hypotheses.domains,
+      problemStatement: hypotheses.problemStatement,
       rating: hypotheses.arenaElo,
+      winRate: hypotheses.winRate,
       battles: hypotheses.arenaTotal,
+      source: hypotheses.source,
+      agentName: hypotheses.agentName,
     })
     .from(hypotheses)
     .where(and(...conditions));
@@ -51,8 +76,20 @@ export async function loadArenaPool(db: DB, filters: ArenaFilters = {}): Promise
   const groups = new Map<string, number>();
   const sizes: number[] = [];
   const selected = new Set(filters.domains);
-  const pool = rows.flatMap((row) =>
-    [...new Set(row.domains)]
+  const byId = new Map<string, ArenaHypothesisCard>();
+  const pool = rows.flatMap((row) => {
+    byId.set(row.id, {
+      id: row.id,
+      statement: row.statement,
+      domain: row.domains,
+      problemStatement: row.problemStatement,
+      arenaElo: row.rating,
+      winRate: row.winRate,
+      arenaTotal: row.battles,
+      source: row.source,
+      agentName: row.agentName,
+    });
+    return [...new Set(row.domains)]
       .filter((domain) => selected.size === 0 || selected.has(domain))
       .map((domain) => {
         const key = JSON.stringify([row.problemStatement, domain]);
@@ -64,9 +101,21 @@ export async function loadArenaPool(db: DB, filters: ArenaFilters = {}): Promise
         }
         sizes[group]++;
         return { id: row.id, group, rating: row.rating, battles: row.battles ?? 0 };
-      }),
-  );
-  return pool.filter((entry) => sizes[entry.group] > 1);
+      });
+  });
+  const entries = pool.filter((entry) => sizes[entry.group] > 1);
+  const details: Record<string, ArenaHypothesisCard> = {};
+  for (const entry of entries) {
+    if (!(entry.id in details)) {
+      const card = byId.get(entry.id);
+      if (card) details[entry.id] = card;
+    }
+  }
+  return { entries, hypotheses: details };
+}
+
+export async function loadArenaPool(db: DB, filters: ArenaFilters = {}): Promise<PoolEntry[]> {
+  return (await loadArenaPoolData(db, filters)).entries;
 }
 
 /** Uncertainty proxy: a rating's variance shrinks roughly as 1 / battles. */

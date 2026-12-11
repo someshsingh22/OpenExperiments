@@ -324,6 +324,7 @@ describe("arena vote rating refits", () => {
     expect(a.arena_elo).toBeGreaterThan(1000);
     expect(a.arena_elo + b.arena_elo).toBeCloseTo(2000, -1);
     expect(mocks.invalidateCached.mock.calls.map(([key]) => key).sort()).toEqual([
+      "arena:rankings:v1",
       exploreDataKey(),
       "home:data",
       "hypothesis:h-a",

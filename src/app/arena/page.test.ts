@@ -1,6 +1,6 @@
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import ArenaPage from "./page";
+import { ArenaClient as ArenaPage, type ArenaClientProps } from "@/components/arena-client";
 import { ArenaReveal } from "@/components/arena-reveal";
 
 const api = vi.hoisted(() => ({
@@ -129,10 +129,12 @@ function toggleDomain(label: string) {
   button(label)();
   render();
 }
-function render() {
+let currentProps: ArenaClientProps | undefined;
+function render(props?: ArenaClientProps) {
+  if (props !== undefined) currentProps = props;
   hooks.state.cursor = 0;
   hooks.state.effects = [];
-  tree = ArenaPage();
+  tree = ArenaPage(currentProps);
   for (const effect of hooks.state.effects) effect();
 }
 async function flush() {
@@ -172,6 +174,7 @@ const stars = {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.stubGlobal("React", React);
+  currentProps = undefined;
   hooks.state.slots = [];
   auth.user = { id: "user-1" };
   api.getMatchup.mockResolvedValue({ data: matchup });
@@ -513,12 +516,13 @@ describe("arena request and mutation guards", () => {
     const oldVote = button("Test A");
     await oldVote();
     await flush();
+    const callsBeforeNext = api.getMatchup.mock.calls.length;
     const next = deferred<{ data: typeof matchup }>();
     api.getMatchup.mockReturnValueOnce(next.promise);
     const load = button("Next matchup");
     load();
     load();
-    expect(api.getMatchup).toHaveBeenCalledTimes(2);
+    expect(api.getMatchup).toHaveBeenCalledTimes(callsBeforeNext + 1);
     next.reject(new Error("matchup offline"));
     await flush();
     expect(card("b").revealed).toBe(true);
@@ -578,9 +582,10 @@ describe("arena request and mutation guards", () => {
     const vote = deferred<{ data: { totalVotes: number } }>();
     api.castVote.mockReturnValueOnce(vote.promise);
     const submit = button("Both equally");
+    const callsBeforeVote = api.getMatchup.mock.calls.length;
     const pendingVote = submit();
     load();
-    expect(api.getMatchup).toHaveBeenCalledTimes(2);
+    expect(api.getMatchup).toHaveBeenCalledTimes(callsBeforeVote);
     vote.resolve({ data: { totalVotes: 1 } });
     await pendingVote;
     await flush();
@@ -634,16 +639,17 @@ describe("arena request and mutation guards", () => {
     try {
       render();
       await flush();
+      api.getMatchup.mockResolvedValueOnce({ data: { ...matchup, id: "match-2" } });
       await button("Test A")();
       await flush();
-      api.getMatchup.mockResolvedValueOnce({ data: { ...matchup, id: "match-2" } });
       vi.advanceTimersByTime(1400);
-      expect(api.getMatchup).toHaveBeenCalledTimes(1);
+      expect(text()).toContain("Next matchup");
       vi.advanceTimersByTime(100);
       await flush();
       expect(api.getMatchup).toHaveBeenCalledTimes(2);
       expect(text()).toContain("Test A");
 
+      api.getMatchup.mockResolvedValueOnce({ data: { ...matchup, id: "match-3" } });
       await button("Neither")();
       await flush();
       expect(
@@ -653,7 +659,7 @@ describe("arena request and mutation guards", () => {
       ).toBe(true);
       vi.advanceTimersByTime(5000);
       await flush();
-      expect(api.getMatchup).toHaveBeenCalledTimes(2);
+      expect(text()).toContain("Next matchup");
     } finally {
       vi.useRealTimers();
     }
@@ -744,6 +750,60 @@ describe("arena back navigation", () => {
     await flush();
     expect(api.getMatchup).toHaveBeenCalledTimes(2);
     expect(card("c")).toBeDefined();
+    expect(text()).toContain("Test A");
+  });
+});
+
+describe("arena SSR hydration and prefetch", () => {
+  it("renders SSR initial matchup, rankings, and domains without client bootstrap fetches", async () => {
+    render({
+      initialMatchup: matchup,
+      initialRankings: [
+        {
+          id: "r-1",
+          statement: "Top idea",
+          domain: ["persuasion"],
+          rating: 1200,
+          winRate: 80,
+          battles: 10,
+        },
+      ],
+      initialDomains: ["persuasion", "memorability", "software"],
+      hydratedFromServer: true,
+    });
+    await flush();
+
+    expect(api.getMatchup).not.toHaveBeenCalled();
+    expect(api.getArenaRankings).not.toHaveBeenCalled();
+    expect(api.getProblemStatements).not.toHaveBeenCalled();
+    expect(card("a").hypothesis?.statement).toBe("Idea A");
+    expect(text()).toContain("Top idea");
+    expect(domainCard("Software")).toBeDefined();
+  });
+
+  it("consumes the prefetched matchup immediately on Next matchup without an extra fetch", async () => {
+    render({
+      initialMatchup: matchup,
+      initialRankings: [],
+      initialDomains: ["persuasion", "memorability"],
+      hydratedFromServer: true,
+    });
+    await flush();
+
+    const nextMatchup = {
+      ...matchup,
+      id: "match-2",
+      hypothesisA: { ...matchup.hypothesisA, id: "c", statement: "Idea C" },
+    };
+    api.getMatchup.mockResolvedValueOnce({ data: nextMatchup });
+    await button("Test A")();
+    await flush();
+    expect(api.getMatchup).toHaveBeenCalledTimes(1);
+
+    await button("Next matchup")();
+    await flush();
+    expect(api.getMatchup).toHaveBeenCalledTimes(1);
+    expect(card("c").hypothesis?.statement).toBe("Idea C");
     expect(text()).toContain("Test A");
   });
 });

@@ -1,0 +1,1 @@
+CREATE INDEX `idx_arena_matchups_hyp_a_hyp_b` ON `arena_matchups` (`hypothesis_a_id`,`hypothesis_b_id`);

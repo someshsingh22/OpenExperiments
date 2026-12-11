@@ -158,6 +158,9 @@ export async function invalidateHypothesisCaches(id?: string): Promise<void> {
     invalidateCached("home:data"),
     invalidateCached(exploreDataKey()),
     invalidateCached("sitemap:hyps"),
+    invalidateCached("arena:llm-campaign:v1"),
+    invalidateCached("arena:rankings:v1"),
+    invalidateCached("arena:pool:v3:[]"),
     ...(id === undefined ? [] : [invalidateCached(`hypothesis:${id}`)]),
   ]);
 }

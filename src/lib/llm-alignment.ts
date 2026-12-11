@@ -10,8 +10,11 @@ import {
   hypotheses,
 } from "@/db/schema";
 import { newPairId, type PoolEntry } from "@/lib/arena-pairing";
+import { cachedQuery } from "@/lib/edge-cache";
 
 type DB = ReturnType<typeof getDB>;
+export const LLM_CAMPAIGN_CACHE_KEY = "arena:llm-campaign:v1";
+const LLM_CAMPAIGN_TTL_SECONDS = 60;
 export type LlmChoice = "a" | "b" | "tie" | "both_weak";
 export interface LlmJudge {
   family: string;
@@ -190,6 +193,39 @@ export async function loadLlmCampaign(
   };
 }
 
+/**
+ * Edge-cached wrapper around `loadLlmCampaign` so matchup and alignment reads
+ * avoid running 3 D1 queries per request. Invalidated on hypothesis changes.
+ */
+export function loadCachedLlmCampaign(db: DB): Promise<LlmCampaign | null> {
+  return cachedQuery(LLM_CAMPAIGN_CACHE_KEY, LLM_CAMPAIGN_TTL_SECONDS, () => loadLlmCampaign(db));
+}
+
+export async function loadVoterPairIds(
+  db: DB,
+  voter: { userId: string | null; ipHash: string | null },
+): Promise<Set<string>> {
+  const history =
+    voter.userId === null
+      ? await db
+          .select({
+            a: arenaMatchups.hypothesisAId,
+            b: arenaMatchups.hypothesisBId,
+          })
+          .from(arenaVotes)
+          .innerJoin(arenaMatchups, eq(arenaMatchups.id, arenaVotes.matchupId))
+          .where(eq(arenaVotes.voterIpHash, voter.ipHash ?? ""))
+      : await db
+          .select({
+            a: arenaMatchups.hypothesisAId,
+            b: arenaMatchups.hypothesisBId,
+          })
+          .from(arenaVotes)
+          .innerJoin(arenaMatchups, eq(arenaMatchups.id, arenaVotes.matchupId))
+          .where(eq(arenaVotes.userId, voter.userId));
+  return new Set(history.map((vote) => newPairId(vote.a, vote.b)));
+}
+
 export async function loadHumanComparisons(db: DB, userId: string): Promise<HumanComparison[]> {
   return db
     .select({
@@ -275,22 +311,11 @@ export async function preferredLlmPairs(
   count: number,
   campaign: LlmCampaign | null,
   domains: string[] = [],
+  votedPairs?: ReadonlySet<string>,
 ): Promise<[PoolEntry, PoolEntry][]> {
   if (!campaign?.pairs.length) return [];
   // IP identities may be used for legacy sampling/dedup, never personal results.
-  const history =
-    voter.userId === null
-      ? await db
-          .select({
-            a: arenaMatchups.hypothesisAId,
-            b: arenaMatchups.hypothesisBId,
-            vote: arenaVotes.vote,
-          })
-          .from(arenaVotes)
-          .innerJoin(arenaMatchups, eq(arenaMatchups.id, arenaVotes.matchupId))
-          .where(eq(arenaVotes.voterIpHash, voter.ipHash ?? ""))
-      : await loadHumanComparisons(db, voter.userId);
-  const voted = new Set(history.map((vote) => newPairId(vote.a, vote.b)));
+  const voted = votedPairs ?? (await loadVoterPairIds(db, voter));
   const byId = new Map<string, PoolEntry[]>();
   for (const entry of pool) {
     const entries = byId.get(entry.id) ?? [];

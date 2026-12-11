@@ -2,13 +2,13 @@ export const runtime = "edge";
 
 import { getDB } from "@/db";
 import { getSession } from "@/lib/auth";
-import { buildAlignment, loadHumanComparisons, loadLlmCampaign } from "@/lib/llm-alignment";
+import { buildAlignment, loadCachedLlmCampaign, loadHumanComparisons } from "@/lib/llm-alignment";
 
 export async function GET(request: Request) {
   const db = getDB();
   const [user, campaign] = await Promise.all([
     getSession(request, { allowEvent: true }),
-    loadLlmCampaign(db),
+    loadCachedLlmCampaign(db),
   ]);
   const history = user ? await loadHumanComparisons(db, user.id) : [];
   return Response.json(

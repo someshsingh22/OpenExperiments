@@ -399,10 +399,12 @@ export const arenaMatchups = sqliteTable(
     updatedAt: integer("updated_at").notNull(),
   },
   // Lookups by either hypothesis column (pair dedup, per-hypothesis history)
-  // use these; index both so SQLite can serve an OR via an index union.
+  // use these; index both plus the composite pair so SQLite can resolve pair
+  // lookups directly without intersecting two single-column indexes.
   (table) => [
     index("idx_arena_matchups_hyp_a").on(table.hypothesisAId),
     index("idx_arena_matchups_hyp_b").on(table.hypothesisBId),
+    index("idx_arena_matchups_hyp_a_hyp_b").on(table.hypothesisAId, table.hypothesisBId),
   ],
 );
 

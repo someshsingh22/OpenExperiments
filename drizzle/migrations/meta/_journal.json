@@ -120,6 +120,13 @@
       "when": 1796771888316,
       "tag": "0016_arena_votes_created_at",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1796968773839,
+      "tag": "0017_arena_matchups_pair_index",
+      "breakpoints": true
     }
   ]
 }

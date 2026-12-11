@@ -3,7 +3,17 @@ import { createTestD1, seedHypothesis, type TestD1 } from "@/test-d1";
 
 const mocks = vi.hoisted(() => ({ getDB: vi.fn() }));
 vi.mock("@/db", () => ({ getDB: mocks.getDB }));
+vi.mock("@/lib/edge-cache", () => ({
+  cachedQuery: vi.fn((_key: string, _ttl: number, load: () => Promise<unknown>) => load()),
+  invalidateCached: async () => {},
+}));
+vi.mock("@cloudflare/next-on-pages", () => ({
+  getRequestContext: () => {
+    throw new Error("no request context");
+  },
+}));
 
+import { cachedQuery } from "@/lib/edge-cache";
 import { GET, runtime } from "./route";
 
 let d1: TestD1;
@@ -41,6 +51,7 @@ describe("arena rankings GET", () => {
       ["h-b", 1_050],
     ]);
     expect(body.data[0]).toMatchObject({ winRate: 40, battles: 5, domain: ["persuasion"] });
+    expect(cachedQuery).toHaveBeenCalledWith("arena:rankings:v1", 300, expect.any(Function));
     expect(d1.roundTrips).toEqual([1]);
   });
 });
