@@ -157,6 +157,7 @@ export async function invalidateHypothesisCaches(id?: string): Promise<void> {
   await Promise.all([
     invalidateCached("home:data"),
     invalidateCached(exploreDataKey()),
+    invalidateCached("feed:candidates:v1"),
     invalidateCached("sitemap:hyps"),
     invalidateCached("arena:llm-campaign:v1"),
     invalidateCached("arena:rankings:v1"),

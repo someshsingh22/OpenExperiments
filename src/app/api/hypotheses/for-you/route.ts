@@ -1,12 +1,10 @@
 export const runtime = "edge";
 
 import { getDB } from "@/db";
-import { hypotheses } from "@/db/schema";
-import { inArray } from "drizzle-orm";
 import { getSession, requireSession } from "@/lib/auth";
 import {
   listConditions,
-  loadListCounts,
+  loadHypothesesWithCounts,
   parsePagination,
   serializeListHypothesis,
 } from "@/lib/hypothesis-list";
@@ -48,12 +46,7 @@ export async function GET(request: Request) {
     .slice(offset, offset + limit)
     .map((entry) => entry.id);
 
-  const [rows, counts] = await Promise.all([
-    ids.length > 0
-      ? db.select().from(hypotheses).where(inArray(hypotheses.id, ids))
-      : Promise.resolve([]),
-    loadListCounts(db, ids),
-  ]);
+  const { rows, commentCounts, experimentCounts } = await loadHypothesesWithCounts(db, ids);
   const rowById = new Map(rows.map((row) => [row.id, row]));
 
   const data = ids.flatMap((id) => {
@@ -61,7 +54,7 @@ export async function GET(request: Request) {
     if (!row) return [];
     return [
       {
-        ...serializeListHypothesis(row, counts.commentCounts, counts.experimentCounts),
+        ...serializeListHypothesis(row, commentCounts, experimentCounts),
         reasons: reasonsById.get(id) ?? [],
       },
     ];

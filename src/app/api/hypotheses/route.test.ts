@@ -112,6 +112,7 @@ beforeEach(() => {
     schema.experiments,
     schema.arenaMatchups,
     schema.arenaVotes,
+    schema.topics,
   ]) {
     const config = getTableConfig(table);
     sqlite.exec(
@@ -149,16 +150,22 @@ afterEach(() => {
 });
 
 describe("Explore server pagination data", () => {
-  it("supplies the exact initial total and a blended page in two batches", async () => {
+  it("supplies the exact initial total, topics, and a blended page with batched hydration", async () => {
     const element = await ExplorePage({ searchParams: Promise.resolve({}) });
-    expect(element.props).toMatchObject({ initialTotal: 115 });
+    expect(element.props).toMatchObject({ initialTotal: 115, initialTopics: [] });
 
     expect(element.props.initialHypotheses).toHaveLength(50);
     expect(new Set(element.props.initialHypotheses.map((h: { id: string }) => h.id)).size).toBe(50);
-    expect(batch.mock.calls.map(([statements]) => statements.length)).toEqual([3, 2]);
-    expect(queries).toHaveLength(7);
-    expect(vi.mocked(cachedQuery).mock.calls[0][0]).toBe(exploreDataKey());
-    expect(vi.mocked(cachedQuery).mock.calls[0][1]).toBeLessThanOrEqual(300);
+    // Candidates (2) + active topics (2) + hypotheses & live counts (3)
+    expect(batch.mock.calls.map(([statements]) => statements.length).sort()).toEqual([2, 2, 3]);
+    expect(queries).toHaveLength(9);
+    const cacheCalls = vi.mocked(cachedQuery).mock.calls;
+    const exploreCall = cacheCalls.find(([key]) => key === exploreDataKey());
+    expect(exploreCall).toBeDefined();
+    expect(exploreCall![1]).toBeLessThanOrEqual(300);
+    expect(cacheCalls.map(([key]) => key)).toEqual(
+      expect.arrayContaining(["feed:candidates:v1", "feed:trending-votes:v1", "topics:active:v1"]),
+    );
   });
 
   it("applies the deep-linked problem statement before the SSR limit", async () => {
@@ -173,8 +180,13 @@ describe("Explore server pagination data", () => {
     expect(
       element.props.initialHypotheses.every((h: { id: string }) => h.id.startsWith("target-")),
     ).toBe(true);
-    expect(cachedQuery).not.toHaveBeenCalled();
-    expect(queries).toHaveLength(7);
+    const cacheKeys = vi.mocked(cachedQuery).mock.calls.map(([key]) => key);
+    expect(cacheKeys).not.toContain(exploreDataKey());
+    expect(cacheKeys).not.toContain("feed:candidates:v1");
+    expect(cacheKeys).toEqual(
+      expect.arrayContaining(["feed:trending-votes:v1", "topics:active:v1"]),
+    );
+    expect(queries).toHaveLength(9);
   });
 
   it("refreshes pre-pagination cache entries rather than hiding further pages", async () => {

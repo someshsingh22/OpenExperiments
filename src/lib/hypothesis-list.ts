@@ -74,6 +74,44 @@ export async function loadListCounts(
   return { commentCounts, experimentCounts };
 }
 
+/** Full hypothesis rows plus live comment and experiment counts in one batch. */
+export async function loadHypothesesWithCounts(
+  db: DB,
+  hypothesisIds: string[],
+): Promise<{
+  rows: (typeof hypotheses.$inferSelect)[];
+  commentCounts: Map<string, number>;
+  experimentCounts: Map<string, number>;
+}> {
+  const commentCounts = new Map<string, number>();
+  const experimentCounts = new Map<string, number>();
+  if (hypothesisIds.length === 0) {
+    return { rows: [], commentCounts, experimentCounts };
+  }
+  const [rows, ccRows, ecRows] = await db.batch([
+    db.select().from(hypotheses).where(inArray(hypotheses.id, hypothesisIds)),
+    db
+      .select({
+        hypothesisId: comments.hypothesisId,
+        count: sql<number>`count(*)`,
+      })
+      .from(comments)
+      .where(inArray(comments.hypothesisId, hypothesisIds))
+      .groupBy(comments.hypothesisId),
+    db
+      .select({
+        hypothesisId: experiments.hypothesisId,
+        count: sql<number>`count(*)`,
+      })
+      .from(experiments)
+      .where(inArray(experiments.hypothesisId, hypothesisIds))
+      .groupBy(experiments.hypothesisId),
+  ]);
+  for (const r of ccRows) commentCounts.set(r.hypothesisId, r.count);
+  for (const r of ecRows) experimentCounts.set(r.hypothesisId, r.count);
+  return { rows, commentCounts, experimentCounts };
+}
+
 // Viewer-independent: anonymous hypotheses always hide the author, regardless
 // of who is asking, because the public listing is served from a shared cache.
 export function serializeListHypothesis(

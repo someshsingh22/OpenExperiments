@@ -17,11 +17,16 @@ function loadTopics(): Promise<Topic[]> {
   return topicsPromise;
 }
 
-export function useTopics(): { topics: Topic[]; loading: boolean } {
-  const [topics, setTopics] = useState<Topic[]>([]);
-  const [loading, setLoading] = useState(true);
+export function useTopics(initialTopics?: Topic[]): { topics: Topic[]; loading: boolean } {
+  const hasInitial = initialTopics !== undefined;
+  if (hasInitial && !topicsPromise) {
+    topicsPromise = Promise.resolve(initialTopics);
+  }
+  const [topics, setTopics] = useState<Topic[]>(initialTopics ?? []);
+  const [loading, setLoading] = useState(!hasInitial);
 
   useEffect(() => {
+    if (hasInitial) return;
     let active = true;
     loadTopics()
       .then((data) => {
@@ -34,7 +39,7 @@ export function useTopics(): { topics: Topic[]; loading: boolean } {
     return () => {
       active = false;
     };
-  }, []);
+  }, [hasInitial]);
 
   return { topics, loading };
 }

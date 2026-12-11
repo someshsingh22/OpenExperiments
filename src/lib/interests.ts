@@ -10,6 +10,7 @@ import {
   users,
 } from "@/db/schema";
 import { and, asc, desc, eq, gt, sql } from "drizzle-orm";
+import { cachedQuery } from "@/lib/edge-cache";
 import { implicitWeights, type ActivityEvent, type InterestProfile } from "@/lib/personalization";
 import {
   INTEREST_SOURCES,
@@ -69,6 +70,13 @@ export async function loadActiveTopics(db: DB): Promise<Topic[]> {
     exampleQuestion: stats.get(topic.slug)?.exampleQuestion,
     hypothesisCount: stats.get(topic.slug)?.hypothesisCount ?? 0,
   }));
+}
+
+export const ACTIVE_TOPICS_CACHE_KEY = "topics:active:v1";
+
+/** Edge-cached active vocabulary (1-hour TTL). */
+export async function loadCachedActiveTopics(db: DB): Promise<Topic[]> {
+  return cachedQuery(ACTIVE_TOPICS_CACHE_KEY, 3600, () => loadActiveTopics(db));
 }
 
 export interface UserInterestState {

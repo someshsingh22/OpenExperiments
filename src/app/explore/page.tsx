@@ -1,12 +1,14 @@
 export const runtime = "edge";
 
 import { getDB } from "@/db";
-import { hypotheses, problemStatements, comments, experiments } from "@/db/schema";
-import { eq, sql, inArray } from "drizzle-orm";
+import { hypotheses, problemStatements } from "@/db/schema";
+import { eq, inArray } from "drizzle-orm";
 import { ExploreContent } from "@/components/explore-content";
 import { cachedQuery } from "@/lib/edge-cache";
 import { blendFeed, exploreDataKey, hourBucket, secondsLeftInHour } from "@/lib/feed-blend";
 import { loadFeedCandidates } from "@/lib/feed-data";
+import { loadHypothesesWithCounts } from "@/lib/hypothesis-list";
+import { loadCachedActiveTopics } from "@/lib/interests";
 import type { Hypothesis, ProblemStatement, Source } from "@/lib/types";
 
 async function getExploreData(problemStatementId?: string): Promise<{
@@ -49,32 +51,13 @@ async function fetchExploreData(problemStatementId?: string): Promise<{
   const ids = blendFeed(candidates, { seed: `${hourBucket(now)}` })
     .slice(0, 50)
     .map((entry) => entry.id);
-  const fetched =
-    ids.length > 0 ? await db.select().from(hypotheses).where(inArray(hypotheses.id, ids)) : [];
+  const {
+    rows: fetched,
+    commentCounts,
+    experimentCounts,
+  } = await loadHypothesesWithCounts(db, ids);
   const rowById = new Map(fetched.map((row) => [row.id, row]));
   const rows = ids.flatMap((id) => rowById.get(id) ?? []);
-
-  const hypIds = rows.map((r) => r.id);
-  const commentCounts = new Map<string, number>();
-  const experimentCounts = new Map<string, number>();
-
-  if (hypIds.length > 0) {
-    const [ccRows, ecRows] = await db.batch([
-      db
-        .select({ hypothesisId: comments.hypothesisId, count: sql<number>`count(*)` })
-        .from(comments)
-        .where(inArray(comments.hypothesisId, hypIds))
-        .groupBy(comments.hypothesisId),
-      db
-        .select({ hypothesisId: experiments.hypothesisId, count: sql<number>`count(*)` })
-        .from(experiments)
-        .where(inArray(experiments.hypothesisId, hypIds))
-        .groupBy(experiments.hypothesisId),
-    ]);
-    for (const r of ccRows) commentCounts.set(r.hypothesisId, r.count);
-
-    for (const r of ecRows) experimentCounts.set(r.hypothesisId, r.count);
-  }
 
   const serializedHyp: Hypothesis[] = rows.map((row) => {
     const isAnon = row.isAnonymous === 1;
@@ -120,7 +103,10 @@ export default async function ExplorePage({
   searchParams: Promise<{ ps?: string }>;
 }) {
   const params = await searchParams;
-  const data = await getExploreData(params.ps);
+  const [data, initialTopics] = await Promise.all([
+    getExploreData(params.ps),
+    loadCachedActiveTopics(getDB()),
+  ]);
 
   return (
     <ExploreContent
@@ -129,6 +115,7 @@ export default async function ExplorePage({
       initialProblemStatements={data.problemStatements}
       initialTotal={data.total}
       initialPsId={params.ps}
+      initialTopics={initialTopics}
     />
   );
 }

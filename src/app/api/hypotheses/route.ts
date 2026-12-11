@@ -11,6 +11,7 @@ import { invalidateHypothesisCaches } from "@/lib/edge-cache";
 import { enforceRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 import {
   listConditions,
+  loadHypothesesWithCounts,
   loadListCounts,
   parsePagination,
   serializeListHypothesis,
@@ -96,20 +97,13 @@ async function getHypotheses(request: Request) {
     const ids = blendFeed(candidates, { seed: `${hourBucket(now)}` })
       .slice(offset, offset + limit)
       .map((entry) => entry.id);
-    const [rows, counts] = await Promise.all([
-      ids.length > 0
-        ? db.select().from(hypotheses).where(inArray(hypotheses.id, ids))
-        : Promise.resolve([]),
-      loadListCounts(db, ids),
-    ]);
+    const { rows, commentCounts, experimentCounts } = await loadHypothesesWithCounts(db, ids);
     const rowById = new Map(rows.map((row) => [row.id, row]));
     return Response.json(
       {
         data: ids.flatMap((id) => {
           const row = rowById.get(id);
-          return row
-            ? [serializeListHypothesis(row, counts.commentCounts, counts.experimentCounts)]
-            : [];
+          return row ? [serializeListHypothesis(row, commentCounts, experimentCounts)] : [];
         }),
         total,
       },

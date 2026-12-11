@@ -338,6 +338,7 @@ describe("public edge query cache", () => {
       keys: [
         "home:data",
         exploreDataKey(),
+        "feed:candidates:v1",
         "sitemap:hyps",
         "arena:llm-campaign:v1",
         "arena:rankings:v1",
@@ -351,6 +352,7 @@ describe("public edge query cache", () => {
       keys: [
         "home:data",
         exploreDataKey(),
+        "feed:candidates:v1",
         "sitemap:hyps",
         "arena:llm-campaign:v1",
         "arena:rankings:v1",
@@ -366,6 +368,7 @@ describe("public edge query cache", () => {
     const allKeys = [
       "home:data",
       exploreDataKey(),
+      "feed:candidates:v1",
       "sitemap:hyps",
       "arena:llm-campaign:v1",
       "arena:rankings:v1",
@@ -393,7 +396,7 @@ describe("public edge query cache", () => {
   it("attempts all dependency deletions when one fails", async () => {
     cache.delete.mockRejectedValueOnce(new Error("deletion failure"));
     await expect(api.invalidateHypothesisCaches("h-1")).resolves.toBeUndefined();
-    expect(cache.delete).toHaveBeenCalledTimes(7);
+    expect(cache.delete).toHaveBeenCalledTimes(8);
     expect(warn).toHaveBeenCalledWith("[edge-cache] invalidation failed");
   });
 

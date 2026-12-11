@@ -6,7 +6,7 @@ import Link from "next/link";
 import { getHypotheses, getForYouHypotheses, toggleStar, getStarsBatch } from "@/lib/api";
 import { HypothesisCard } from "@/components/hypothesis-card";
 import { useAuth } from "@/components/auth-provider";
-import { topicLabel } from "@/lib/topics";
+import { topicLabel, type Topic } from "@/lib/topics";
 import { useTopics } from "@/lib/use-topics";
 import type { Hypothesis, ProblemStatement } from "@/lib/types";
 
@@ -40,6 +40,7 @@ interface ExploreContentProps {
   initialProblemStatements: ProblemStatement[];
   initialTotal: number;
   initialPsId?: string;
+  initialTopics?: Topic[];
 }
 
 function ExploreContentInner({
@@ -47,10 +48,11 @@ function ExploreContentInner({
   initialProblemStatements,
   initialTotal,
   initialPsId,
+  initialTopics,
 }: ExploreContentProps) {
   const { user, setShowAuthModal } = useAuth();
   const userId = user?.id;
-  const { topics } = useTopics();
+  const { topics } = useTopics(initialTopics);
   // Server-rendered data is the shared "All" listing; signed-in viewers switch
   // to their personalized feed once auth resolves, unless they picked a feed.
   const [feed, setFeed] = useState<Feed>("all");

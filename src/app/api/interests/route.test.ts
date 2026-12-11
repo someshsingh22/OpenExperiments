@@ -8,6 +8,9 @@ import { GET, PUT } from "./route";
 import { GET as forYou } from "../hypotheses/for-you/route";
 
 vi.mock("@/db", () => ({ getDB: vi.fn() }));
+vi.mock("@/lib/edge-cache", () => ({
+  cachedQuery: vi.fn((_key: string, _ttl: number, loader: () => Promise<unknown>) => loader()),
+}));
 vi.mock("@/lib/rate-limit", () => ({
   enforceRateLimit: vi.fn(async () => null),
   RATE_LIMITS: { write: {} },
