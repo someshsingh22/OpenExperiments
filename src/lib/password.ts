@@ -20,7 +20,15 @@ export async function verifyPassword(password: string, stored: string): Promise<
   const salt = fromHex(saltHex);
   const key = await deriveKey(password, salt);
   const hash = await crypto.subtle.exportKey("raw", key);
-  return toHex(new Uint8Array(hash)) === hashHex;
+  return constantTimeEqual(toHex(new Uint8Array(hash)), hashHex);
+}
+
+export function constantTimeEqual(a: string, b: string): boolean {
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  }
+  return diff === 0;
 }
 
 async function deriveKey(password: string, salt: Uint8Array): Promise<CryptoKey> {

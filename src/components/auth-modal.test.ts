@@ -4,16 +4,17 @@ import { describe, expect, it, vi } from "vitest";
 import { AuthModal } from "./auth-modal";
 
 vi.mock("./auth-provider", () => ({
-  useAuth: () => ({ showAuthModal: true, setShowAuthModal: vi.fn() }),
+  useAuth: () => ({ showAuthModal: true, setShowAuthModal: vi.fn(), refresh: vi.fn() }),
 }));
 
-describe("Google-only sign-in dialog", () => {
-  it("offers Google without a password form or signup tabs", () => {
+describe("sign-in dialog", () => {
+  it("offers Google and an email + password form", () => {
     const html = renderToStaticMarkup(createElement(AuthModal));
     expect(html).toContain("Continue with Google");
     expect(html).toContain('role="dialog"');
-    expect(html).not.toContain("<form");
-    expect(html).not.toContain("<input");
-    expect(html).not.toContain("or use email");
+    expect(html).toContain("or use email");
+    expect(html).toContain('autoComplete="current-password"');
+    expect(html).toContain("Forgot password?");
+    expect(html).toContain("Create account");
   });
 });

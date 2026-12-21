@@ -72,8 +72,10 @@ them only once a registration is public. `hypotheses.authors` and
 `experiments.authors` list humans only, each with an `email`; `src/lib/authors.ts`
 matches emails to accounts at read time, so APIs/pages return `userId` (profile
 link) for account holders and the email (mailto:) only for non-users. Only
-Google-backed accounts (`google_id` set) count: password sign-up does not verify
-email ownership, so it must never claim an author's link, DOI rights or ORCID. Never
+verified emails count: a user's primary email once `users.email_verified_at` is set
+(Google sign-in, or a 6-digit code for password accounts) plus their
+`user_affiliations` emails (each confirmed by code). An unverified email must never
+claim an author's link, DOI rights or ORCID; use `loadVerifiedEmailOwners`. Never
 return stored author lists unresolved. Agents are credited as contributors via
 `agent_name`/`agent_model`, never as authors. Authors and agent are public
 everywhere except the Arena blind view (`?from=arena` while not completed).

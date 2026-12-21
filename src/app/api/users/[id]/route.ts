@@ -5,6 +5,8 @@ import { users, hypotheses, comments, stars, experiments, arenaVotes } from "@/d
 import { and, eq, ne, desc } from "drizzle-orm";
 import { enforceRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 import { rejectBearer } from "@/lib/agent";
+import { emailDomain, listAffiliations } from "@/lib/affiliations";
+import { suggestAffiliation } from "@/lib/event";
 
 const hypothesisFields = {
   id: hypotheses.id,
@@ -39,7 +41,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       name: users.name,
       email: users.email,
       avatarUrl: users.avatarUrl,
-      affiliation: users.affiliation,
+      emailVerifiedAt: users.emailVerifiedAt,
       position: users.position,
       scholarUrl: users.scholarUrl,
       website: users.website,
@@ -60,7 +62,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     eq(hypotheses.submittedBy, id),
     isOwner ? undefined : ne(hypotheses.isAnonymous, 1),
   );
-  const [visibleHypotheses, [stats], starredHypotheses] = await Promise.all([
+  const [visibleHypotheses, [stats], starredHypotheses, affiliations] = await Promise.all([
     db
       .select(hypothesisFields)
       .from(hypotheses)
@@ -84,10 +86,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       .innerJoin(hypotheses, eq(stars.hypothesisId, hypotheses.id))
       .where(eq(stars.userId, id))
       .orderBy(desc(hypotheses.createdAt), desc(hypotheses.id)),
+    listAffiliations(db, id),
   ]);
 
-  // Derive affiliation from email domain
-  const emailAffiliation = user.email ? extractAffiliation(user.email) : null;
+  // Verified affiliations win; otherwise guess from a verified sign-in email's domain.
+  const affiliation =
+    affiliations.map((a) => a.name).join("; ") ||
+    (user.email && user.emailVerifiedAt !== null ? suggestAffiliation(user.email) : null);
 
   return Response.json(
     {
@@ -97,7 +102,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
           name: user.name,
           email: isOwner ? user.email : null,
           avatarUrl: user.avatarUrl,
-          affiliation: emailAffiliation,
+          affiliation,
+          affiliations: affiliations.map((a) => ({
+            name: a.name,
+            domain: emailDomain(a.email),
+            verifiedAt: a.verifiedAt,
+          })),
           position: user.position,
           scholarUrl: user.scholarUrl,
           website: user.website,
@@ -186,29 +196,4 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     { ok: true, data: updatedProfile },
     { headers: { "Cache-Control": "private, no-store" } },
   );
-}
-
-function extractAffiliation(email: string): string | null {
-  const domain = email.split("@")[1];
-  if (!domain) return null;
-  // Common email providers → no affiliation
-  const generic = [
-    "gmail.com",
-    "yahoo.com",
-    "hotmail.com",
-    "outlook.com",
-    "protonmail.com",
-    "icloud.com",
-    "mail.com",
-    "aol.com",
-  ];
-  if (generic.includes(domain.toLowerCase())) return null;
-  // Return the domain without TLD as affiliation hint
-  const parts = domain.split(".");
-  if (parts.length >= 2) {
-    // e.g., cs.stanford.edu → stanford, google.com → google
-    const name = parts.length > 2 ? parts[parts.length - 2] : parts[0];
-    return name.charAt(0).toUpperCase() + name.slice(1);
-  }
-  return domain;
 }

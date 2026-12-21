@@ -6,7 +6,7 @@ import {
   type HypothesisConstructs,
 } from "@/lib/types";
 
-type FieldError = { field: string; message: string };
+export type FieldError = { field: string; message: string };
 type ValidationResult<T> = { ok: true; data: T } | { ok: false; errors: FieldError[] };
 
 function trimmed(s: unknown): string {
@@ -446,23 +446,40 @@ export function validateDataset(body: Record<string, unknown>): ValidationResult
   };
 }
 
+export const PASSWORD_MIN = 8;
+export const PASSWORD_MAX = 256;
+
+/** Trimmed, lowercased email, or null when it is not a plausible address. */
+export function parseEmail(value: unknown): string | null {
+  const email = trimmed(value).toLowerCase();
+  return email && email.length <= 254 && EMAIL_RE.test(email) ? email : null;
+}
+
+export function passwordError(password: string): FieldError | null {
+  if (!password) return { field: "password", message: "Please create a password" };
+  if (password.length < PASSWORD_MIN)
+    return { field: "password", message: `Password must be at least ${PASSWORD_MIN} characters` };
+  if (password.length > PASSWORD_MAX)
+    return { field: "password", message: `Password must be at most ${PASSWORD_MAX} characters` };
+  return null;
+}
+
 export function validateRegistration(body: Record<string, unknown>): ValidationResult<{
   email: string;
   password: string;
   name: string;
 }> {
   const errors: FieldError[] = [];
-  const email = trimmed(body.email);
+  const email = parseEmail(body.email);
   const password = typeof body.password === "string" ? body.password : "";
   const name = trimmed(body.name);
 
-  if (!email) errors.push({ field: "email", message: "Please provide your email address" });
-  else if (!EMAIL_RE.test(email))
-    errors.push({ field: "email", message: "Please enter a valid email address" });
+  if (!trimmed(body.email))
+    errors.push({ field: "email", message: "Please provide your email address" });
+  else if (!email) errors.push({ field: "email", message: "Please enter a valid email address" });
 
-  if (!password) errors.push({ field: "password", message: "Please create a password" });
-  else if (password.length < 8)
-    errors.push({ field: "password", message: "Password must be at least 8 characters" });
+  const pwError = passwordError(password);
+  if (pwError) errors.push(pwError);
 
   if (!name) errors.push({ field: "name", message: "Please provide your name" });
   else {
@@ -470,6 +487,6 @@ export function validateRegistration(body: Record<string, unknown>): ValidationR
     if (e) errors.push(e);
   }
 
-  if (errors.length > 0) return { ok: false, errors };
+  if (errors.length > 0 || !email) return { ok: false, errors };
   return { ok: true, data: { email, password, name } };
 }

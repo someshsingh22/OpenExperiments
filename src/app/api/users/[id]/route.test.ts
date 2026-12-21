@@ -58,7 +58,11 @@ describe("profile queries against SQLite", () => {
       CREATE TABLE users (
         id TEXT PRIMARY KEY, name TEXT, email TEXT, avatar_url TEXT, affiliation TEXT,
         position TEXT, scholar_url TEXT, website TEXT, bio TEXT, orcid TEXT,
-        twitter_handle TEXT, created_at INTEGER, updated_at INTEGER
+        twitter_handle TEXT, created_at INTEGER, updated_at INTEGER, email_verified_at INTEGER
+      );
+      CREATE TABLE user_affiliations (
+        id TEXT PRIMARY KEY, user_id TEXT, name TEXT, email TEXT, verified_at INTEGER,
+        created_at INTEGER
       );
       CREATE TABLE hypotheses (
         id TEXT PRIMARY KEY, statement TEXT, status TEXT, phase TEXT, domains TEXT,
@@ -71,7 +75,7 @@ describe("profile queries against SQLite", () => {
       CREATE TABLE arena_votes (user_id TEXT);
       INSERT INTO users VALUES (
         'author', 'Ada', 'ada@stanford.edu', NULL, 'Stored affiliation',
-        'Scientist', NULL, NULL, 'Bio', NULL, NULL, 0, 0
+        'Scientist', NULL, NULL, 'Bio', NULL, NULL, 0, 0, 1
       );
       INSERT INTO comments VALUES ('author'), ('author'), ('other');
       INSERT INTO experiments VALUES ('author'), ('other');
@@ -151,7 +155,7 @@ describe("profile queries against SQLite", () => {
         commentCount: 2,
         voteCount: 3,
       });
-      expect(statements).toHaveLength(4);
+      expect(statements).toHaveLength(5);
       expect(statements[1]).toMatch(/is_anonymous.*<>.*limit/i);
       expect(statements[2]).toMatch(/count\(\*\).*is_anonymous/i);
     },
@@ -169,7 +173,7 @@ describe("profile queries against SQLite", () => {
     expect(body.data.hypotheses.every((row) => row.isAnonymous)).toBe(true);
     expect(body.data.stats.hypothesisCount).toBe(115);
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
-    expect(statements).toHaveLength(4);
+    expect(statements).toHaveLength(5);
   });
 
   it("does not change any public response when hidden contributions are added", async () => {
@@ -177,7 +181,7 @@ describe("profile queries against SQLite", () => {
     const before = await (await get()).json();
     for (let i = 0; i < 70; i++) hypothesis(`hidden-${i}`, 1, 100 + i);
     expect(await (await get()).json()).toEqual(before);
-    expect(statements).toHaveLength(8);
+    expect(statements).toHaveLength(10);
   });
 
   it("preserves the response shape and starred access with one projected join", async () => {
@@ -196,6 +200,7 @@ describe("profile queries against SQLite", () => {
           email: null,
           avatarUrl: null,
           affiliation: "Stanford",
+          affiliations: [],
           position: "Scientist",
           scholarUrl: null,
           website: null,
@@ -227,7 +232,7 @@ describe("profile queries against SQLite", () => {
         isOwner: false,
       },
     });
-    expect(statements).toHaveLength(4);
+    expect(statements).toHaveLength(5);
     expect(statements[3]).toMatch(/inner join/i);
     expect(statements[3]).not.toMatch(/select \*| limit | in \(/i);
   });
@@ -241,7 +246,7 @@ describe("profile queries against SQLite", () => {
     expect(body.data.starredHypotheses).toHaveLength(1200);
     expect(body.data.starredHypotheses[0].id).toBe("star-1199");
     expect(body.data.stats.hypothesisCount).toBe(0);
-    expect(statements).toHaveLength(4);
+    expect(statements).toHaveLength(5);
   });
 
   it("starts all independent collection and aggregate reads before the first resolves", async () => {
@@ -250,7 +255,7 @@ describe("profile queries against SQLite", () => {
       release = resolve;
     });
     const pending = get();
-    await vi.waitFor(() => expect(statements).toHaveLength(4));
+    await vi.waitFor(() => expect(statements).toHaveLength(5));
     release();
     expect((await pending).status).toBe(200);
   });

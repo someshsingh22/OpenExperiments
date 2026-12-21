@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth-provider";
 import { InterestForm, type InterestSaveResult } from "@/components/interest-picker";
+import { ProfileAffiliations } from "@/components/profile-affiliations";
 import { ArrowRight } from "lucide-react";
 import { isSafeReturnTo } from "@/lib/safe-redirect";
 
@@ -173,6 +174,18 @@ export default function CompleteProfilePage() {
         </p>
       )}
 
+      {/* Verified affiliations: its own forms, so it sits outside the profile form. */}
+      <section aria-labelledby="affiliations-heading" className="mb-6">
+        <h2 id="affiliations-heading" className="mb-1.5 text-sm font-semibold text-stone-700">
+          Affiliations
+        </h2>
+        <p className="mb-2 text-xs text-stone-600">
+          Optional. Confirm a work or university email to show where you do research. Signed up with
+          a personal email? This is how you link your organisation.
+        </p>
+        <ProfileAffiliations />
+      </section>
+
       <form onSubmit={handleSubmit} className="space-y-5">
         {/* Name */}
         <div>
@@ -199,9 +212,7 @@ export default function CompleteProfilePage() {
             readOnly
             className={`${inputClass} bg-stone-50 text-stone-600`}
           />
-          <p className="mt-1 text-xs text-stone-600">
-            From your sign-in. Your affiliation is derived from your email domain.
-          </p>
+          <p className="mt-1 text-xs text-stone-600">From your sign-in. Never shown publicly.</p>
         </div>
 
         {/* Position */}

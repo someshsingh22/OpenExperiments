@@ -3,7 +3,9 @@ export const runtime = "edge";
 import { Google } from "arctic";
 import { getRequestContext } from "@cloudflare/next-on-pages";
 import { getDB } from "@/db";
-import { users, sessions } from "@/db/schema";
+import { users } from "@/db/schema";
+import { findUserByEmail } from "@/lib/accounts";
+import { startSession } from "@/lib/auth-session";
 import { eq } from "drizzle-orm";
 import { decodeSafeReturnTo, postLoginPath } from "@/lib/safe-redirect";
 
@@ -69,22 +71,26 @@ export async function GET(request: Request) {
 
   const db = getDB();
   const now = Math.floor(Date.now() / 1000);
+  const email = googleUser.email.trim().toLowerCase();
 
-  // Upsert user
-  const [existing] = await db
+  const [byGoogleId] = await db
     .select()
     .from(users)
     .where(eq(users.googleId, googleUser.sub))
     .limit(1);
+  const emailOwner = await findUserByEmail(db, email);
 
-  const [emailOwner] = await db
-    .select({ id: users.id })
-    .from(users)
-    .where(eq(users.email, googleUser.email))
-    .limit(1);
+  // A verified email + password account adopts the Google login for the same inbox:
+  // both sides have proven ownership of it. Unverified accounts are never linked.
+  const linkable =
+    !byGoogleId &&
+    emailOwner &&
+    emailOwner.googleId === null &&
+    emailOwner.emailVerifiedAt !== null;
+  const existing = byGoogleId ?? (linkable ? emailOwner : undefined);
   if (emailOwner && emailOwner.id !== existing?.id) {
     return new Response(
-      "This email belongs to another account. Account linking is not enabled; contact the site administrator to recover access.",
+      "This email belongs to another account. Account linking is not enabled for unverified accounts; sign in with your email and password, or contact the site administrator to recover access.",
       { status: 409, headers: { "Cache-Control": "no-store" } },
     );
   }
@@ -95,12 +101,21 @@ export async function GET(request: Request) {
     userId = existing.id;
     await db
       .update(users)
-      .set({
-        name: googleUser.name,
-        avatarUrl: googleUser.picture,
-        email: googleUser.email,
-        updatedAt: now,
-      })
+      .set(
+        linkable
+          ? {
+              googleId: googleUser.sub,
+              avatarUrl: existing.avatarUrl ?? googleUser.picture,
+              updatedAt: now,
+            }
+          : {
+              name: googleUser.name,
+              avatarUrl: googleUser.picture,
+              email,
+              emailVerifiedAt: existing.emailVerifiedAt ?? now,
+              updatedAt: now,
+            },
+      )
       .where(eq(users.id, userId));
     isNewUser = existing.profileCompleted === 0;
   } else {
@@ -109,24 +124,16 @@ export async function GET(request: Request) {
     await db.insert(users).values({
       id: userId,
       googleId: googleUser.sub,
-      email: googleUser.email,
+      email,
       name: googleUser.name,
       avatarUrl: googleUser.picture,
+      emailVerifiedAt: now,
       createdAt: now,
       updatedAt: now,
     });
   }
 
-  // Create session
-  const sessionId = crypto.randomUUID();
-  const expiresAt = now + 30 * 24 * 60 * 60; // 30 days
-
-  await db.insert(sessions).values({
-    id: sessionId,
-    userId,
-    expiresAt,
-    createdAt: now,
-  });
+  const sessionCookie = await startSession(db, userId, now);
 
   // Clear OAuth cookies + set session cookie
   const loginReturnTo = getCookie(request, "login_return_to");
@@ -136,10 +143,7 @@ export async function GET(request: Request) {
 
   const headers = new Headers();
   headers.set("Location", redirectTo);
-  headers.append(
-    "Set-Cookie",
-    `session=${sessionId}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${30 * 24 * 60 * 60}`,
-  );
+  headers.append("Set-Cookie", sessionCookie);
   headers.append("Set-Cookie", `oauth_state=; Path=/; HttpOnly; Secure; Max-Age=0`);
   headers.append("Set-Cookie", `code_verifier=; Path=/; HttpOnly; Secure; Max-Age=0`);
   headers.append("Set-Cookie", `login_return_to=; Path=/; HttpOnly; Secure; Max-Age=0`);

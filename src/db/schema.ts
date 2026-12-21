@@ -21,6 +21,10 @@ export const users = sqliteTable("users", {
   name: text("name"),
   avatarUrl: text("avatar_url"),
   passwordHash: text("password_hash"),
+  // Set once the user proves they own `email` (Google's email_verified or an emailed code).
+  // Only verified emails may claim author links, DOI rights or ORCID credit.
+  emailVerifiedAt: integer("email_verified_at"),
+  // Denormalized "; "-joined names from user_affiliations, read by profiles and DOI snapshots.
   affiliation: text("affiliation"),
   position: text("position"),
   scholarUrl: text("scholar_url"),
@@ -568,6 +572,54 @@ export const topicSuggestions = sqliteTable(
   (table) => [
     uniqueIndex("idx_topic_suggestions_user_normalized").on(table.userId, table.normalized),
     index("idx_topic_suggestions_normalized").on(table.normalized),
+  ],
+);
+
+export type EmailCodePurpose = "signup" | "verify" | "reset" | "affiliation";
+export interface EmailCodePayload {
+  name?: string;
+  passwordHash?: string;
+}
+
+// One pending 6-digit code per (purpose, email); issuing a new one replaces the old.
+// Signup codes carry the pending account in `payload`, so no user row exists until
+// the email is verified.
+export const emailCodes = sqliteTable(
+  "email_codes",
+  {
+    id: text("id").primaryKey(),
+    purpose: text("purpose").notNull().$type<EmailCodePurpose>(),
+    email: text("email").notNull(),
+    userId: text("user_id").references(() => users.id),
+    codeHash: text("code_hash").notNull(),
+    payload: text("payload", { mode: "json" }).$type<EmailCodePayload>(),
+    attempts: integer("attempts").notNull().default(0),
+    expiresAt: integer("expires_at").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("idx_email_codes_purpose_email").on(table.purpose, table.email),
+    index("idx_email_codes_expires_at").on(table.expiresAt),
+  ],
+);
+
+// Verified institutional emails. Each address belongs to at most one account and
+// counts as that account's email when matching hypothesis/experiment authors.
+export const userAffiliations = sqliteTable(
+  "user_affiliations",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id),
+    name: text("name").notNull(),
+    email: text("email").notNull(),
+    verifiedAt: integer("verified_at").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("idx_user_affiliations_email").on(table.email),
+    index("idx_user_affiliations_user_id").on(table.userId),
   ],
 );
 

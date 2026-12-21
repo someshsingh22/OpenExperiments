@@ -1,5 +1,5 @@
-import { and, asc, desc, eq, isNotNull, isNull, lt, ne, or } from "drizzle-orm";
-import { verifiedEmailAccount, visibleHypothesisAuthors } from "@/lib/authors";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, ne, or } from "drizzle-orm";
+import { loadVerifiedEmailOwners, visibleHypothesisAuthors } from "@/lib/authors";
 import type { getDB } from "@/db";
 import {
   datasets,
@@ -7,6 +7,7 @@ import {
   experiments,
   hypotheses,
   hypothesisDois,
+  userAffiliations,
   users,
 } from "@/db/schema";
 import {
@@ -67,26 +68,35 @@ export function doiAdminIds(env: { ADMIN_USER_IDS?: string }): Set<string> {
   );
 }
 
-/** The user's email if it is verified (a Google-backed account), else null. */
-export async function verifiedAccountEmail(db: DB, userId: string): Promise<string | null> {
-  const [row] = await db
-    .select({ email: users.email })
-    .from(users)
-    .where(and(eq(users.id, userId), isNotNull(users.googleId)))
-    .limit(1);
-  return row?.email ?? null;
+/** Every email the user has proven they own: a verified sign-in email plus affiliation emails. */
+export async function verifiedAccountEmails(db: DB, userId: string): Promise<string[]> {
+  const [[row], affiliations] = await Promise.all([
+    db
+      .select({ email: users.email })
+      .from(users)
+      .where(and(eq(users.id, userId), isNotNull(users.emailVerifiedAt)))
+      .limit(1),
+    db
+      .select({ email: userAffiliations.email })
+      .from(userAffiliations)
+      .where(eq(userAffiliations.userId, userId)),
+  ]);
+  return [row?.email, ...affiliations.map((a) => a.email)]
+    .filter((e): e is string => !!e)
+    .map((e) => e.trim().toLowerCase());
 }
 
-/** The submitter, any listed author (matched by verified email) or an admin. */
+/** The submitter, any listed author (matched by a verified email) or an admin. */
 export function canRegisterDoi(
   h: Pick<HypothesisRow, "submittedBy" | "authors">,
-  user: { id: string; verifiedEmail: string | null } | null,
+  user: { id: string; verifiedEmails: string[] } | null,
   adminIds: Set<string>,
 ): boolean {
   if (!user) return false;
   if (h.submittedBy === user.id || adminIds.has(user.id)) return true;
-  const email = user.verifiedEmail?.trim().toLowerCase();
-  return !!email && h.authors.some((a) => a.email?.trim().toLowerCase() === email);
+  if (user.verifiedEmails.length === 0) return false;
+  const emails = new Set(user.verifiedEmails.map((e) => e.trim().toLowerCase()));
+  return h.authors.some((a) => !!a.email && emails.has(a.email.trim().toLowerCase()));
 }
 
 export type DoiRequestResult =
@@ -185,7 +195,7 @@ export async function buildSnapshotForHypothesis(
       hypothesisAuthors.map((a) => a.email?.trim().toLowerCase()).filter((e): e is string => !!e),
     ),
   ];
-  const [authorRows, experimentRows, accountRows] = await Promise.all([
+  const [authorRows, experimentRows, accountOwners] = await Promise.all([
     h.submittedBy
       ? db
           .select({ name: users.name, orcid: users.orcid, affiliation: users.affiliation })
@@ -201,17 +211,20 @@ export async function buildSnapshotForHypothesis(
           .leftJoin(datasets, eq(datasets.id, experiments.datasetId))
           .where(eq(experiments.hypothesisId, h.id))
       : Promise.resolve([]),
-    authorEmails.length
-      ? db
-          .select({ email: users.email, orcid: users.orcid, affiliation: users.affiliation })
-          .from(users)
-          .where(verifiedEmailAccount(authorEmails))
-      : Promise.resolve([]),
+    loadVerifiedEmailOwners(db, authorEmails),
   ]);
+  const ownerIds = [...new Set(accountOwners.values())];
+  const accountRows = ownerIds.length
+    ? await db
+        .select({ id: users.id, orcid: users.orcid, affiliation: users.affiliation })
+        .from(users)
+        .where(inArray(users.id, ownerIds))
+    : [];
   // Account holders contribute their ORCID and affiliation; emails never enter the snapshot.
-  const accounts = new Map(accountRows.map((r) => [r.email?.toLowerCase(), r]));
+  const accounts = new Map(accountRows.map((r) => [r.id, r]));
   const authors = hypothesisAuthors.map((a) => {
-    const account = a.email ? accounts.get(a.email.trim().toLowerCase()) : undefined;
+    const ownerId = a.email ? accountOwners.get(a.email.trim().toLowerCase()) : undefined;
+    const account = ownerId ? accounts.get(ownerId) : undefined;
     return {
       name: a.name,
       family: a.family ?? null,

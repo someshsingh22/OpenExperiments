@@ -9,7 +9,7 @@ A platform for hypothesis generation, crowdsourced ranking, and empirical testin
 - **Experiment Tracking** — Link hypotheses to experiments with statistical results
 - **Problem Statements** — Organize hypotheses around key research questions
 - **Datasets** — Browse datasets available for experimentation
-- **Google OAuth** — Google-only sign-in and signup with verified email and session management
+- **Sign-in** — Google OAuth or email + password, with emailed one-time codes verifying every address and verified work affiliations
 - **Researcher Profiles** — Track contributions per user
 
 ## Tech Stack
@@ -19,7 +19,7 @@ A platform for hypothesis generation, crowdsourced ranking, and empirical testin
 | Framework  | Next.js 15.5.2 (App Router, Edge Runtime) |
 | Deployment | Cloudflare Pages                          |
 | Database   | Cloudflare D1 (SQLite) via Drizzle ORM    |
-| Auth       | Arctic (Google OAuth)                     |
+| Auth       | Arctic (Google OAuth), Resend (email)     |
 | Styling    | Tailwind CSS v4                           |
 | Language   | TypeScript                                |
 
@@ -57,15 +57,25 @@ A platform for hypothesis generation, crowdsourced ranking, and empirical testin
 
 ## Authentication
 
-Google is the only sign-in and signup method. The callback requires Google's
-`email_verified` claim; `/api/auth/login` and `/api/auth/register` reject password
-authentication with a 403 response.
+Users sign in with Google or with email + password. Every account's email is
+verified before it is trusted:
 
-No schema migration is required. Existing accounts, password hashes, sessions and
-contributions are retained. Password-only accounts cannot sign in again until a
-separate recovery/linking process is provided. A Google login whose email belongs
-to another account returns an explicit 409 instead of automatically linking it or
-overwriting the account.
+- **Google** requires Google's `email_verified` claim. If a verified password
+  account already uses that email and has no Google ID, Google is linked to it;
+  any other clash returns 409.
+- **Email + password**: `/api/auth/register` emails a 6-digit code and creates the
+  account only once `/api/auth/verify-email` accepts it. Older unverified password
+  accounts get a code on their next login. `/api/auth/password/forgot` and
+  `/api/auth/password/reset` reset a password by code and sign out other sessions.
+- **Affiliations**: signed-in users (including personal-email accounts) can add up
+  to 5 work or university emails at `/api/affiliations`, each confirmed by code.
+  Their names form the profile affiliation and DOI creator affiliation, and their
+  emails match the user as a hypothesis author.
+
+Codes expire after 10 minutes and lock after 5 wrong guesses. Sending is limited to
+5 per email per hour and 100 per day overall (Resend's free tier). Email is sent
+through [Resend](https://resend.com) (`src/lib/email.ts`); without `RESEND_API_KEY`
+on localhost, codes are printed to the dev server console instead.
 
 ## Temporary NeurIPS LLM comparison
 
@@ -179,6 +189,9 @@ Fill in `.env`:
 GOOGLE_CLIENT_ID=...
 GOOGLE_CLIENT_SECRET=...
 APP_URL=http://localhost:3000
+# Optional locally: without these, verification codes are logged to the console
+RESEND_API_KEY=...
+EMAIL_FROM="OpenExperiments <noreply@your-domain>"
 CLOUDFLARE_ACCOUNT_ID=...
 CLOUDFLARE_API_TOKEN=...
 CLOUDFLARE_D1_DATABASE_ID=...
@@ -429,6 +442,8 @@ npm run wrangler -- pages project create openexperiments --production-branch mai
 npm run wrangler -- pages secret put GOOGLE_CLIENT_ID --project-name openexperiments
 npm run wrangler -- pages secret put GOOGLE_CLIENT_SECRET --project-name openexperiments
 npm run wrangler -- pages secret put APP_URL --project-name openexperiments
+npm run wrangler -- pages secret put RESEND_API_KEY --project-name openexperiments
+npm run wrangler -- pages secret put EMAIL_FROM --project-name openexperiments
 ```
 
 **4. Bind D1 to Pages**
@@ -469,6 +484,8 @@ The tool definitions live in one shared, runtime-neutral module (`mcp-server/src
 | `GOOGLE_CLIENT_ID`           | Yes        | Google OAuth client ID                                          |
 | `GOOGLE_CLIENT_SECRET`       | Yes        | Google OAuth client secret                                      |
 | `APP_URL`                    | Yes        | Base URL (no trailing slash)                                    |
+| `RESEND_API_KEY`             | Production | Resend API key for verification-code emails                     |
+| `EMAIL_FROM`                 | Production | Sender on a Resend-verified domain, e.g. `Name <noreply@x.org>` |
 | `CLOUDFLARE_ACCOUNT_ID`      | CI only    | Cloudflare account ID                                           |
 | `CLOUDFLARE_API_TOKEN`       | CI only    | API token with Pages + D1 write permissions                     |
 | `CLOUDFLARE_D1_DATABASE_ID`  | Reference  | D1 database UUID                                                |

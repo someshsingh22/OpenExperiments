@@ -68,15 +68,32 @@ const PERSONAL_DOMAINS = new Set([
   "gmx.de",
   "yandex.com",
   "naver.com",
+  "ymail.com",
+  "msn.com",
+  "hotmail.co.uk",
+  "outlook.in",
+  "pm.me",
+  "fastmail.com",
+  "hey.com",
+  "duck.com",
+  "zoho.com",
+  "tutanota.com",
+  "mail.ru",
 ]);
 
 // Second-level labels under country codes, e.g. ox.ac.uk, unsw.edu.au, tsinghua.edu.cn.
 const GENERIC_SECOND_LEVEL = new Set(["ac", "edu", "co", "com", "org", "gov", "net", "or", "ne"]);
 
+/** Free webmail address, which says nothing about where the owner works or studies. */
+export function isPersonalEmail(email: string): boolean {
+  const domain = normalizeEmail(email).split("@")[1];
+  return !domain || PERSONAL_DOMAINS.has(domain);
+}
+
 /** A rough organisation guess from an email domain; null for personal or unknown domains. */
 export function suggestAffiliation(email: string): string | null {
+  if (isPersonalEmail(email)) return null;
   const domain = normalizeEmail(email).split("@")[1];
-  if (!domain || PERSONAL_DOMAINS.has(domain)) return null;
   const parts = domain.split(".").filter(Boolean);
   if (parts.length < 2) return null;
   let i = parts.length - 2;

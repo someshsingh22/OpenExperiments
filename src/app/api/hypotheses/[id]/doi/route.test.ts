@@ -19,7 +19,11 @@ vi.mock("@/db", () => ({
   getDB: () => ({
     select: () => ({
       from: () => ({
-        where: () => ({ limit: async () => (mocks.hypothesis ? [mocks.hypothesis] : []) }),
+        // Awaited directly, `where` is the (empty) affiliation-email lookup.
+        where: () =>
+          Object.assign(Promise.resolve([]), {
+            limit: async () => (mocks.hypothesis ? [mocks.hypothesis] : []),
+          }),
       }),
     }),
   }),

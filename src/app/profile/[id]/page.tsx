@@ -20,9 +20,12 @@ import {
   Check,
   Lightbulb,
   Vote,
+  BadgeCheck,
+  Building2,
 } from "lucide-react";
 import { EvidenceBadge } from "@/components/evidence-badge";
 import { DomainTag } from "@/components/domain-tag";
+import { ProfileAffiliations } from "@/components/profile-affiliations";
 import { ProfileInterests } from "@/components/profile-interests";
 import { ResearchTasteCard } from "@/components/research-taste";
 import { updateProfile } from "@/lib/api";
@@ -36,6 +39,7 @@ interface ProfileData {
     email: string | null;
     avatarUrl: string | null;
     affiliation: string | null;
+    affiliations?: { name: string; domain: string; verifiedAt: number }[];
     position: string | null;
     scholarUrl: string | null;
     website: string | null;
@@ -224,7 +228,25 @@ export default function ProfilePage() {
               {user.position}
             </p>
           )}
-          {user.affiliation && <p className="mt-0.5 text-xs text-stone-600">{user.affiliation}</p>}
+          {user.affiliations && user.affiliations.length > 0 ? (
+            <ul className="mt-0.5 space-y-0.5">
+              {user.affiliations.map((a) => (
+                <li
+                  key={`${a.name}-${a.domain}`}
+                  className="flex items-center gap-1 text-xs text-stone-600"
+                >
+                  {a.name}
+                  <span className="text-stone-500">· {a.domain}</span>
+                  <BadgeCheck
+                    className="h-3 w-3 text-emerald-700"
+                    aria-label={`Verified with an ${a.domain} email`}
+                  />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            user.affiliation && <p className="mt-0.5 text-xs text-stone-600">{user.affiliation}</p>
+          )}
           <div className="mt-1 flex items-center gap-3 text-sm text-stone-600">
             <span className="flex items-center gap-1">
               <Calendar className="h-3.5 w-3.5" />
@@ -458,6 +480,16 @@ export default function ProfilePage() {
           </span>
         </div>
       </div>
+
+      {isOwner && (
+        <section id="affiliations" className="mb-8 scroll-mt-20">
+          <h2 className="mb-4 text-sm font-semibold tracking-wider text-stone-600 uppercase">
+            <Building2 className="mr-1 inline h-3.5 w-3.5" />
+            Affiliations
+          </h2>
+          <ProfileAffiliations onChange={loadProfile} />
+        </section>
+      )}
 
       {isOwner && <ResearchTasteCard />}
 

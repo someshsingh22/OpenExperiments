@@ -122,6 +122,27 @@ describe("Google-only authentication", () => {
     expect(await d1.db.select().from(sessions)).toHaveLength(0);
   });
 
+  it("links Google to a verified password account for the same email", async () => {
+    await d1.db.insert(users).values({
+      id: "password-account",
+      email: identity.email.toUpperCase(),
+      passwordHash: "existing-hash",
+      name: "Existing researcher",
+      emailVerifiedAt: 5,
+      profileCompleted: 1,
+      createdAt: 1,
+      updatedAt: 1,
+    });
+    const response = await callback();
+    expect(response.status).toBe(302);
+    const [account] = await d1.db.select().from(users);
+    expect(account.googleId).toBe(identity.sub);
+    expect(account.name).toBe("Existing researcher");
+    expect(account.passwordHash).toBe("existing-hash");
+    const [session] = await d1.db.select().from(sessions);
+    expect(session.userId).toBe("password-account");
+  });
+
   it("rejects a Google email change that collides with another account", async () => {
     await d1.db.insert(users).values([
       {

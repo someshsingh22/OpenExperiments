@@ -13,6 +13,10 @@ export const RATE_LIMITS = {
   auth: { bucket: "auth", limit: 10, windowSeconds: 10 * 60 },
   // In-person badge signup; a shared kiosk sits behind one venue IP.
   eventSignup: { bucket: "event_signup", limit: 60, windowSeconds: 10 * 60 },
+  // Verification/reset codes sent to one address, so nobody can flood an inbox.
+  emailCode: { bucket: "email_code", limit: 5, windowSeconds: 60 * 60 },
+  // Every code email across the site; matches the Resend free tier's 100/day.
+  emailDaily: { bucket: "email_daily", limit: 100, windowSeconds: 24 * 60 * 60 },
   // Submissions, comments, edits, stars.
   write: { bucket: "write", limit: 30, windowSeconds: 60 },
   // Arena votes are cheap but should not be scriptable at scale.
@@ -133,6 +137,15 @@ export async function enforceRateLimit(
   now = Math.floor(Date.now() / 1000),
 ): Promise<Response | null> {
   return (await enforceIpRateLimit(request, policy, undefined, now)).response;
+}
+
+/** Limit keyed by an arbitrary string (e.g. an email address); the key is hashed before storage. */
+export async function enforceKeyRateLimit(
+  key: string,
+  policy: RateLimitPolicy,
+  now = Math.floor(Date.now() / 1000),
+): Promise<Response | null> {
+  return (await hit(await sha256(`key:${key}-openexperiments-rl`), policy, now)).response;
 }
 
 /** User-keyed limit for agent (token) requests. */
