@@ -5,7 +5,7 @@
 
 -- System user for seeded data
 INSERT INTO users (id, google_id, email, name, avatar_url, created_at, updated_at)
-VALUES ('system', 'system', 'system@openexperiments.ai', 'System', NULL, 1726358400, 1726358400);
+VALUES ('system', 'system', 'system@openexperiments.invalid', 'System', NULL, 1726358400, 1726358400);
 
 -- Problem Statements
 INSERT INTO problem_statements (id, question, description, domain, hypothesis_count, created_at, updated_at) VALUES

@@ -76,6 +76,34 @@
       "label": "Memorability",
       "description": "Why some images and content stick in memory.",
       "aliases": ["memory", "images", "vision", "visual memory", "recall"]
+    },
+    {
+      "slug": "relationships",
+      "label": "Dating & relationships",
+      "description": "How real conversations and encounters develop into mutual interest.",
+      "aliases": ["dating", "first dates", "second dates", "attraction", "romantic interest"]
+    },
+    {
+      "slug": "design",
+      "label": "Design & aesthetics",
+      "description": "What makes visuals, layouts and interfaces look good or hold attention.",
+      "aliases": [
+        "aesthetics",
+        "visual design",
+        "graphic design",
+        "typography",
+        "photography",
+        "ux",
+        "ui",
+        "web design",
+        "usability"
+      ]
+    },
+    {
+      "slug": "food",
+      "label": "Food & cooking",
+      "description": "What makes dishes taste good and recipes easy to follow.",
+      "aliases": ["cooking", "recipes", "taste", "flavor", "baking", "cuisine"]
     }
   ],
   "problemStatements": [
@@ -155,6 +183,60 @@
       "formerQuestions": ["What makes a written argument change someone's mind?"],
       "description": "Which features of a short argument for a claim are associated with a larger shift in a reader's support for that claim, comparing human-written and model-generated arguments in Anthropic's persuasion study? The outcome is a self-reported change in agreement on a 7-point scale after reading one argument; within-claim comparisons are recommended because claims differ in how movable opinions are.",
       "domain": "persuasion"
+    },
+    {
+      "id": "ps-design",
+      "question": "What makes a design look beautiful, or feel a certain way?",
+      "description": "Which visual properties of a photograph, typeface, logo, video or layout are associated with higher ratings of beauty, polish or a particular feel, and with where viewers look first? Compare matched versions of the same item where possible, since subject matter and context strongly shape ratings. Ratings reflect the raters sampled, and associations do not establish that a property causes a design to look better. These are untested proposals; no dataset is linked.",
+      "domain": "design"
+    },
+    {
+      "id": "ps-ux",
+      "question": "What makes a website or app engaging to use?",
+      "description": "Which features of a page, interface, prompt or product listing are associated with users engaging, converting or staying rather than leaving? Compare variants of the same page or flow where possible, since audience and traffic source drive behavior. Cross-site comparisons are associations, not causal effects, and randomized comparisons speak only to the variants tested. These are untested proposals; no dataset is linked.",
+      "domain": "design"
+    },
+    {
+      "id": "ps-memorable",
+      "question": "What makes content memorable?",
+      "description": "Which properties of words, names, logos, stories and messages are associated with people recalling or recognizing them later? Measure recall or recognition after a delay and compare items matched in length and familiarity, since prior exposure drives memory. This question covers content beyond photographs; associations do not establish that a feature causes the outcome. These are untested proposals; no dataset is linked.",
+      "domain": "memorability"
+    },
+    {
+      "id": "ps-attraction",
+      "question": "What makes someone attractive?",
+      "description": "Which features of a person's appearance, photos, profile or social context are associated with higher attractiveness ratings, likes or matches from others? Compare ratings of the same person under different presentations where possible, and account for raters' own preferences and demographics. Associations do not establish that a feature causes the outcome. These are untested proposals; no dataset is linked.",
+      "domain": "relationships"
+    },
+    {
+      "id": "ps-thumbnails",
+      "question": "What makes a YouTube video get clicked?",
+      "description": "Which features of a video's thumbnail and title are associated with a higher click-through rate from impressions? Compare videos within the same channel or niche, since audience size, topic and recommendation placement strongly affect clicks. Associations do not establish that a feature causes the outcome. These are untested proposals; no dataset is linked.",
+      "domain": "media"
+    },
+    {
+      "id": "ps-video-retention",
+      "question": "What makes a video hold viewers?",
+      "description": "Which features of a video's opening, pacing, audio and editing are associated with viewers watching longer rather than swiping or clicking away? Compare videos of similar length and topic, ideally within a channel, and distinguish early drop-off from overall watch time. Associations do not establish that a feature causes the outcome. These are untested proposals; no dataset is linked.",
+      "domain": "media"
+    },
+    {
+      "id": "ps-trust",
+      "question": "What makes a website or claim seem trustworthy?",
+      "description": "Which features of a website, product page, message or AI answer lead people to judge it as credible, authentic or trustworthy rather than spammy or fake? Compare matched versions that differ in one feature where possible, and measure trust judgments separately from purchases or clicks. Perceived trustworthiness is not the same as actual reliability; associations do not establish that a feature causes the outcome. These are untested proposals; no dataset is linked.",
+      "domain": "persuasion"
+    },
+    {
+      "id": "ps-taste",
+      "question": "What makes a dish taste good?",
+      "description": "Which ingredients, techniques and serving conditions are associated with higher taste, flavor or texture ratings for the same dish? Compare versions of a dish that differ in one element, ideally in blind tastings, since expectations, price and presentation shape ratings. Associations do not establish that a feature causes the outcome. These are untested proposals; no dataset is linked.",
+      "domain": "food"
+    },
+    {
+      "id": "ps-recipe",
+      "question": "What makes a recipe easy to follow?",
+      "description": "Which features of how a recipe is written or presented are associated with home cooks getting consistent results, finding it easy to cook from or making it again? Compare recipes for the same dish, since dish difficulty dominates outcomes. Cook-reported success reflects cooks' skill as well as the recipe; associations do not establish that a feature causes the outcome. These are untested proposals; no dataset is linked.",
+      "domain": "food"
     }
   ],
   "datasets": [

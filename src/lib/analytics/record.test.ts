@@ -17,7 +17,7 @@ describe("edge telemetry failure isolation", () => {
       },
     });
     const { recordTraffic } = await import("./record");
-    recordTraffic(new Request("https://openexperiments.ai/explore"));
+    recordTraffic(new Request("https://openexperiments.pages.dev/explore"));
     expect(writeDataPoint).toHaveBeenCalledTimes(1);
     expect(writeDataPoint.mock.calls[0][0].blobs[4]).toBe("unknown");
   });
@@ -35,7 +35,9 @@ describe("edge telemetry failure isolation", () => {
       },
     });
     const { recordTraffic } = await import("./record");
-    expect(() => recordTraffic(new Request("https://openexperiments.ai/explore"))).not.toThrow();
+    expect(() =>
+      recordTraffic(new Request("https://openexperiments.pages.dev/explore")),
+    ).not.toThrow();
     expect(writeDataPoint).not.toHaveBeenCalled();
     expect(warning).not.toHaveBeenCalled();
   });
@@ -54,7 +56,9 @@ describe("edge telemetry failure isolation", () => {
     });
     const { middleware } = await import("@/middleware");
     const { NextRequest } = await import("next/server");
-    expect(middleware(new NextRequest("https://openexperiments.ai/explore")).status).toBe(200);
+    expect(middleware(new NextRequest("https://openexperiments.pages.dev/explore")).status).toBe(
+      200,
+    );
     expect(warning).toHaveBeenCalledWith("[traffic-analytics] event write failed");
   });
 
@@ -62,7 +66,7 @@ describe("edge telemetry failure isolation", () => {
     const { recordTraffic } = await import("./record");
     recordTraffic(new Request("https://preview.openexperiments.pages.dev/explore"));
     recordTraffic(
-      new Request("https://openexperiments.ai/explore", { headers: { "sec-gpc": "1" } }),
+      new Request("https://openexperiments.pages.dev/explore", { headers: { "sec-gpc": "1" } }),
     );
     expect(mocks.context).not.toHaveBeenCalled();
   });

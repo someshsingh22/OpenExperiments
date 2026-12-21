@@ -15,7 +15,7 @@ export const RATE_LIMITS = {
   eventSignup: { bucket: "event_signup", limit: 60, windowSeconds: 10 * 60 },
   // Verification/reset codes sent to one address, so nobody can flood an inbox.
   emailCode: { bucket: "email_code", limit: 5, windowSeconds: 60 * 60 },
-  // Every code email across the site; matches the Resend free tier's 100/day.
+  // Every code email across the site; stays under Brevo's free 300/day.
   emailDaily: { bucket: "email_daily", limit: 100, windowSeconds: 24 * 60 * 60 },
   // Submissions, comments, edits, stars.
   write: { bucket: "write", limit: 30, windowSeconds: 60 },

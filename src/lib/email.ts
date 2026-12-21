@@ -1,4 +1,4 @@
-// Transactional email. Resend is the only provider; swapping it means changing sendEmail.
+// Transactional email. Brevo is the only provider; swapping it means changing sendEmail.
 
 export interface EmailMessage {
   to: string;
@@ -7,38 +7,45 @@ export interface EmailMessage {
   html: string;
 }
 
-export type EmailEnv = Pick<CloudflareEnv, "APP_URL" | "RESEND_API_KEY" | "EMAIL_FROM">;
+export type EmailEnv = Pick<CloudflareEnv, "APP_URL" | "BREVO_API_KEY" | "EMAIL_FROM">;
 
 const isLocal = (appUrl: string | undefined) =>
   !!appUrl && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(appUrl);
 
-/** Sends one email, or throws. Without Resend credentials, local dev logs the message instead. */
+/** Parses `Name <addr>` or a bare address into Brevo's sender object. */
+export function parseSender(from: string): { name?: string; email: string } {
+  const match = /^\s*(.*?)\s*<([^<>\s]+)>\s*$/.exec(from);
+  if (!match) return { email: from.trim() };
+  const name = match[1].replace(/^"|"$/g, "");
+  return name ? { name, email: match[2] } : { email: match[2] };
+}
+
+/** Sends one email, or throws. Without Brevo credentials, local dev logs the message instead. */
 export async function sendEmail(env: EmailEnv, message: EmailMessage): Promise<void> {
-  if (!env.RESEND_API_KEY || !env.EMAIL_FROM) {
+  if (!env.BREVO_API_KEY || !env.EMAIL_FROM) {
     if (isLocal(env.APP_URL)) {
       console.info(`[email] to ${message.to}: ${message.subject}\n${message.text}`);
       return;
     }
-    throw new Error("Email delivery is not configured (RESEND_API_KEY, EMAIL_FROM)");
+    throw new Error("Email delivery is not configured (BREVO_API_KEY, EMAIL_FROM)");
   }
-  // One key for every retry of this message, so Resend never delivers it twice.
-  const idempotencyKey = crypto.randomUUID();
   const body = JSON.stringify({
-    from: env.EMAIL_FROM,
-    to: [message.to],
+    sender: parseSender(env.EMAIL_FROM),
+    to: [{ email: message.to }],
     subject: message.subject,
-    text: message.text,
-    html: message.html,
+    textContent: message.text,
+    htmlContent: message.html,
   });
+  // Brevo has no idempotency key; a rare duplicate code email is harmless.
   for (let attempt = 1; ; attempt++) {
     let res: Response | null = null;
     try {
-      res = await fetch("https://api.resend.com/emails", {
+      res = await fetch("https://api.brevo.com/v3/smtp/email", {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${env.RESEND_API_KEY}`,
+          "api-key": env.BREVO_API_KEY,
           "Content-Type": "application/json",
-          "Idempotency-Key": idempotencyKey,
+          Accept: "application/json",
         },
         body,
       });
@@ -48,7 +55,7 @@ export async function sendEmail(env: EmailEnv, message: EmailMessage): Promise<v
     if (res?.ok) return;
     const retryable = !res || res.status === 429 || res.status >= 500;
     if (!retryable || attempt >= MAX_ATTEMPTS) {
-      throw new Error(`Resend rejected the email (${res?.status}): ${await res?.text()}`);
+      throw new Error(`Brevo rejected the email (${res?.status}): ${await res?.text()}`);
     }
     await sleep(retryDelayMs(res, attempt));
   }

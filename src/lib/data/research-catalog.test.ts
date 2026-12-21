@@ -39,6 +39,15 @@ describe("real research catalog", () => {
       "ps-llm-slop",
       "ps-lamem",
       "ps-anthropic-persuasion",
+      "ps-design",
+      "ps-ux",
+      "ps-memorable",
+      "ps-attraction",
+      "ps-thumbnails",
+      "ps-video-retention",
+      "ps-trust",
+      "ps-taste",
+      "ps-recipe",
     ]);
     expect(problemStatements.every((ps) => ps.hypothesisCount === 0)).toBe(true);
   });

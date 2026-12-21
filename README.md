@@ -19,7 +19,7 @@ A platform for hypothesis generation, crowdsourced ranking, and empirical testin
 | Framework  | Next.js 15.5.2 (App Router, Edge Runtime) |
 | Deployment | Cloudflare Pages                          |
 | Database   | Cloudflare D1 (SQLite) via Drizzle ORM    |
-| Auth       | Arctic (Google OAuth), Resend (email)     |
+| Auth       | Arctic (Google OAuth), Brevo (email)      |
 | Styling    | Tailwind CSS v4                           |
 | Language   | TypeScript                                |
 
@@ -73,8 +73,8 @@ verified before it is trusted:
   emails match the user as a hypothesis author.
 
 Codes expire after 10 minutes and lock after 5 wrong guesses. Sending is limited to
-5 per email per hour and 100 per day overall (Resend's free tier). Email is sent
-through [Resend](https://resend.com) (`src/lib/email.ts`); without `RESEND_API_KEY`
+5 per email per hour and 100 per day overall (under Brevo's free 300/day). Email is sent
+through [Brevo](https://www.brevo.com) (`src/lib/email.ts`); without `BREVO_API_KEY`
 on localhost, codes are printed to the dev server console instead.
 
 ## Temporary NeurIPS LLM comparison
@@ -145,7 +145,7 @@ is a referral, not proof of an agent. Agents can identify themselves as describe
 
 1. Recording is on via `ANALYTICS_ENABLED = "true"` in `wrangler.toml` (set `"false"` to
    pause; the `TRAFFIC_ANALYTICS` dataset is created on first write). Only
-   `openexperiments.ai` and `openexperiments.pages.dev` are recorded.
+   `openexperiments.pages.dev` is recorded.
 2. Optional: create a Web Analytics site, set its public token as
    `NEXT_PUBLIC_CF_WEB_ANALYTICS_TOKEN` at build time, and turn off Cloudflare's automatic
    beacon injection to avoid double counting.
@@ -190,8 +190,8 @@ GOOGLE_CLIENT_ID=...
 GOOGLE_CLIENT_SECRET=...
 APP_URL=http://localhost:3000
 # Optional locally: without these, verification codes are logged to the console
-RESEND_API_KEY=...
-EMAIL_FROM="OpenExperiments <noreply@your-domain>"
+BREVO_API_KEY=...
+EMAIL_FROM="OpenExperiments <you@example.org>"
 CLOUDFLARE_ACCOUNT_ID=...
 CLOUDFLARE_API_TOKEN=...
 CLOUDFLARE_D1_DATABASE_ID=...
@@ -442,7 +442,7 @@ npm run wrangler -- pages project create openexperiments --production-branch mai
 npm run wrangler -- pages secret put GOOGLE_CLIENT_ID --project-name openexperiments
 npm run wrangler -- pages secret put GOOGLE_CLIENT_SECRET --project-name openexperiments
 npm run wrangler -- pages secret put APP_URL --project-name openexperiments
-npm run wrangler -- pages secret put RESEND_API_KEY --project-name openexperiments
+npm run wrangler -- pages secret put BREVO_API_KEY --project-name openexperiments
 npm run wrangler -- pages secret put EMAIL_FROM --project-name openexperiments
 ```
 
@@ -484,8 +484,8 @@ The tool definitions live in one shared, runtime-neutral module (`mcp-server/src
 | `GOOGLE_CLIENT_ID`           | Yes        | Google OAuth client ID                                          |
 | `GOOGLE_CLIENT_SECRET`       | Yes        | Google OAuth client secret                                      |
 | `APP_URL`                    | Yes        | Base URL (no trailing slash)                                    |
-| `RESEND_API_KEY`             | Production | Resend API key for verification-code emails                     |
-| `EMAIL_FROM`                 | Production | Sender on a Resend-verified domain, e.g. `Name <noreply@x.org>` |
+| `BREVO_API_KEY`              | Production | Brevo API key for verification-code emails                      |
+| `EMAIL_FROM`                 | Production | Brevo-verified sender, e.g. `Name <you@example.org>`            |
 | `CLOUDFLARE_ACCOUNT_ID`      | CI only    | Cloudflare account ID                                           |
 | `CLOUDFLARE_API_TOKEN`       | CI only    | API token with Pages + D1 write permissions                     |
 | `CLOUDFLARE_D1_DATABASE_ID`  | Reference  | D1 database UUID                                                |

@@ -1,4 +1,4 @@
-export const ANALYTICS_HOSTS = ["openexperiments.ai", "openexperiments.pages.dev"];
+export const ANALYTICS_HOSTS = ["openexperiments.pages.dev"];
 
 export const ANALYTICS_PATHS = [
   "/",

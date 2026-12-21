@@ -19,7 +19,7 @@ describe("read API response telemetry", () => {
   it.each([200, 400, 404, 429])(
     "records actual %s once without modifying response, context or body",
     async (status) => {
-      const request = new NextRequest("https://openexperiments.ai/api/datasets/missing");
+      const request = new NextRequest("https://openexperiments.pages.dev/api/datasets/missing");
       const context = { params: Promise.resolve({ id: "missing" }) };
       const response = Response.json(
         { result: "original" },
@@ -52,9 +52,9 @@ describe("read API response telemetry", () => {
       throw error;
     });
     vi.spyOn(performance, "now").mockReturnValueOnce(10).mockReturnValueOnce(1010);
-    await expect(handler(new Request("https://openexperiments.ai/api/hypotheses"))).rejects.toBe(
-      error,
-    );
+    await expect(
+      handler(new Request("https://openexperiments.pages.dev/api/hypotheses")),
+    ).rejects.toBe(error);
     const point = mocks.writeDataPoint.mock.calls[0][0];
     expect(point.blobs.slice(12)).toEqual(["handler_error", "gte_1000ms"]);
     expect(JSON.stringify(point)).not.toContain("private");
@@ -63,7 +63,7 @@ describe("read API response telemetry", () => {
   it.each(["sec-gpc", "dnt"])(
     "preserves %s opt-out after the handler completes",
     async (header) => {
-      const request = new Request("https://openexperiments.ai/api/datasets", {
+      const request = new Request("https://openexperiments.pages.dev/api/datasets", {
         headers: { [header]: "1" },
       });
       const response = new Response("original", { status: 200 });
@@ -81,7 +81,7 @@ describe("read API response telemetry", () => {
     const response = new Response("original");
     expect(
       await withTraffic(async () => response)(
-        new Request("https://openexperiments.ai/api/experiments"),
+        new Request("https://openexperiments.pages.dev/api/experiments"),
       ),
     ).toBe(response);
     expect(warning).toHaveBeenCalledWith("[traffic-analytics] event write failed");

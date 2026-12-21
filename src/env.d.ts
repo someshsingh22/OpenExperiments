@@ -4,9 +4,9 @@ interface CloudflareEnv {
   GOOGLE_CLIENT_ID: string;
   GOOGLE_CLIENT_SECRET: string;
   SESSION_SECRET: string;
-  /** Resend API key for verification and password-reset emails. */
-  RESEND_API_KEY?: string;
-  /** Sender on a Resend-verified domain, e.g. "OpenExperiments <auth@example.org>". */
+  /** Brevo API key for verification and password-reset emails. */
+  BREVO_API_KEY?: string;
+  /** Brevo-verified sender, e.g. "OpenExperiments <you@gmail.com>". */
   EMAIL_FROM?: string;
   MCP_SERVER_SECRET: string;
   MCP_WORKER_URL?: string;

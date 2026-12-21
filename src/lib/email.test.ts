@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { sendEmail } from "./email";
+import { parseSender, sendEmail } from "./email";
 
-const env = { APP_URL: "https://x.test", RESEND_API_KEY: "re_test", EMAIL_FROM: "X <a@x.test>" };
+const env = {
+  APP_URL: "https://x.test",
+  BREVO_API_KEY: "xkeysib-test",
+  EMAIL_FROM: "X <a@x.test>",
+};
 const message = { to: "ada@lab.example", subject: "Code", text: "123456", html: "<p>123456</p>" };
 
 function stubFetch(...responses: (Response | Error)[]) {
@@ -13,9 +17,9 @@ function stubFetch(...responses: (Response | Error)[]) {
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
-const keys = (fetchMock: ReturnType<typeof stubFetch>) =>
-  fetchMock.mock.calls.map(
-    (call) => ((call as unknown[])[1] as RequestInit).headers as Record<string, string>,
+const bodies = (fetchMock: ReturnType<typeof stubFetch>) =>
+  fetchMock.mock.calls.map((call) =>
+    JSON.parse(((call as unknown[])[1] as RequestInit).body as string),
   );
 
 afterEach(() => {
@@ -24,7 +28,7 @@ afterEach(() => {
 });
 
 describe("sendEmail", () => {
-  it("retries network errors, 429 and 5xx with one idempotency key", async () => {
+  it("retries network errors, 429 and 5xx, resending the same Brevo payload", async () => {
     vi.useFakeTimers();
     const fetchMock = stubFetch(
       new TypeError("network"),
@@ -34,9 +38,15 @@ describe("sendEmail", () => {
     const sent = sendEmail(env, message);
     await vi.runAllTimersAsync();
     await sent;
-    const headers = keys(fetchMock);
-    expect(headers).toHaveLength(3);
-    expect(new Set(headers.map((h) => h["Idempotency-Key"])).size).toBe(1);
+    const sent3 = bodies(fetchMock);
+    expect(sent3).toHaveLength(3);
+    expect(sent3[2]).toEqual({
+      sender: { name: "X", email: "a@x.test" },
+      to: [{ email: "ada@lab.example" }],
+      subject: "Code",
+      textContent: "123456",
+      htmlContent: "<p>123456</p>",
+    });
   });
 
   it("does not retry other 4xx errors", async () => {
@@ -56,5 +66,15 @@ describe("sendEmail", () => {
     await vi.runAllTimersAsync();
     await sent;
     expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("parseSender", () => {
+  it("accepts a bare address or a named, optionally quoted, sender", () => {
+    expect(parseSender("a@x.test")).toEqual({ email: "a@x.test" });
+    expect(parseSender('"Open Experiments" <a@x.test>')).toEqual({
+      name: "Open Experiments",
+      email: "a@x.test",
+    });
   });
 });

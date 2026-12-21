@@ -12,7 +12,7 @@ import { config } from "@/middleware";
 vi.mock("./record", () => ({ recordTraffic: vi.fn() }));
 
 function request(path = "/explore", headers: Record<string, string> = {}, method = "GET") {
-  return new Request(`https://openexperiments.ai${path}`, { headers, method });
+  return new Request(`https://openexperiments.pages.dev${path}`, { headers, method });
 }
 
 const browserHeaders = {
@@ -88,7 +88,9 @@ describe("human and agent evidence", () => {
 
 describe("privacy and attribution", () => {
   it("uses deterministic fallbacks without retaining invalid/raw labels", () => {
-    const url = new URL("https://openexperiments.ai/explore?source=a&source=b&utm_source=Claude");
+    const url = new URL(
+      "https://openexperiments.pages.dev/explore?source=a&source=b&utm_source=Claude",
+    );
     expect(attribution(url, new Headers())).toMatchObject({
       source: "claude",
       basis: "utm_source",
@@ -105,7 +107,7 @@ describe("privacy and attribution", () => {
     expect(point?.blobs[11]).toBe("invalid");
     expect(JSON.stringify(point)).not.toMatch(/PRIVATE|private-record|secret|conversation/);
     expect(
-      attribution(new URL("https://openexperiments.ai/?source=custom-tool"), new Headers()),
+      attribution(new URL("https://openexperiments.pages.dev/?source=custom-tool"), new Headers()),
     ).toMatchObject({ source: "other", invalid: false });
   });
 
@@ -114,13 +116,13 @@ describe("privacy and attribution", () => {
   });
 
   it("does not load browser analytics for previews or privacy opt-outs", () => {
-    expect(browserAnalyticsAllowed("openexperiments.ai", {})).toBe(true);
+    expect(browserAnalyticsAllowed("openexperiments.pages.dev", {})).toBe(true);
     expect(browserAnalyticsAllowed("abc.openexperiments.pages.dev", {})).toBe(false);
     expect(browserAnalyticsAllowed("localhost", {})).toBe(false);
-    expect(browserAnalyticsAllowed("openexperiments.ai", { globalPrivacyControl: true })).toBe(
-      false,
-    );
-    expect(browserAnalyticsAllowed("openexperiments.ai", { doNotTrack: "1" })).toBe(false);
+    expect(
+      browserAnalyticsAllowed("openexperiments.pages.dev", { globalPrivacyControl: true }),
+    ).toBe(false);
+    expect(browserAnalyticsAllowed("openexperiments.pages.dev", { doNotTrack: "1" })).toBe(false);
   });
 
   it.each([

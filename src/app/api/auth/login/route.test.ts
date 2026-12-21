@@ -15,7 +15,7 @@ vi.mock("@cloudflare/next-on-pages", () => ({
   getRequestContext: () => ({
     env: {
       APP_URL: "https://example.test",
-      RESEND_API_KEY: "re_test",
+      BREVO_API_KEY: "xkeysib-test",
       EMAIL_FROM: "OpenExperiments <auth@example.test>",
     },
   }),
@@ -23,7 +23,7 @@ vi.mock("@cloudflare/next-on-pages", () => ({
 vi.mock("@/db", () => ({ getDB: vi.fn() }));
 
 let d1: TestD1;
-let sent: { to: string[]; text: string }[];
+let sent: { to: { email: string }[]; textContent: string }[];
 
 beforeEach(() => {
   d1 = createTestD1();
@@ -54,7 +54,7 @@ const post = (body: unknown, cookie?: string) =>
     },
     body: JSON.stringify(body),
   });
-const lastCode = () => sent.at(-1)!.text.match(/\b(\d{6})\b/)![1];
+const lastCode = () => sent.at(-1)!.textContent.match(/\b(\d{6})\b/)![1];
 const sessionOf = (res: Response) => res.headers.get("Set-Cookie")?.match(/session=([^;]+)/)?.[1];
 
 describe("email + password signup", () => {
@@ -64,7 +64,7 @@ describe("email + password signup", () => {
     );
     expect(res.status).toBe(202);
     expect(await d1.db.select().from(users)).toHaveLength(0);
-    expect(sent[0].to).toEqual(["ada@lab.example"]);
+    expect(sent[0].to).toEqual([{ email: "ada@lab.example" }]);
 
     const wrong = await verifyEmail(
       post({
