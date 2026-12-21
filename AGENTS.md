@@ -102,7 +102,7 @@ the private per-voter aggregate result after 12 shared votes
 (`src/lib/llm-alignment.ts`, `GET /api/arena/alignment`). Do not add collection
 tooling, per-matchup model choices or public LLM vote endpoints here.
 
-The NeurIPS fast track (`/poster`, `/neurips` redirect, home strip, navbar link,
+The NeurIPS fast track (`/poster`, `/neurips` redirect, home strip, footer link,
 signed-out Arena banner, `/submit/quick`) is gated by `FAST_TRACK_ENDS_AT` in
 `src/lib/event.ts`.
 

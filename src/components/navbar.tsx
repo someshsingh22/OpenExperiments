@@ -7,9 +7,9 @@ import { Bot, Menu, X, LogOut, User, ChevronDown, Scale } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
 import clsx from "clsx";
 import { useAuth } from "./auth-provider";
-import { FAST_TRACK_PATH, fastTrackActive } from "@/lib/event";
+import { fastTrackActive } from "@/lib/event";
 
-const baseNavLinks = [
+const navLinks = [
   { href: "/explore", label: "Explore" },
   { href: "/data", label: "Data" },
   { href: "/arena", label: "Arena" },
@@ -29,9 +29,6 @@ function isActivePath(pathname: string | null, href: string): boolean {
 
 export function Navbar() {
   const pathname = usePathname();
-  const navLinks = fastTrackActive()
-    ? [{ href: FAST_TRACK_PATH, label: "NeurIPS" }, ...baseNavLinks]
-    : baseNavLinks;
   const [mobileOpen, setMobileOpen] = useState(false);
   const [submitOpen, setSubmitOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);

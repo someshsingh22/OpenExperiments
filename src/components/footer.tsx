@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { SITE_CONFIG } from "@/lib/constants";
+import { FAST_TRACK_PATH, fastTrackActive } from "@/lib/event";
 
 const footerLink =
   "inline-flex min-h-11 items-center text-sm text-stone-600 transition-colors hover:text-stone-900 md:min-h-0";
@@ -41,6 +42,13 @@ export function Footer() {
                       Arena
                     </Link>
                   </li>
+                  {fastTrackActive() && (
+                    <li>
+                      <Link href={FAST_TRACK_PATH} className={footerLink}>
+                        NeurIPS
+                      </Link>
+                    </li>
+                  )}
                 </ul>
               </div>
               <div className="mt-12 md:mt-0">
